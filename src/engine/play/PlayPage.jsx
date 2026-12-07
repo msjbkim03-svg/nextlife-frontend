@@ -19,6 +19,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, use
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate } from 'react-router-dom';
 import client from '../../api/api';
+import { Client } from '@stomp/stompjs';
 import EventChoiceModal from '../../common/ui/EventChoiceModal';
 import { autoWaitSec, autoPickOf } from '../../common/ui/autoPick';
 import DecisionModal from '../../common/ui/DecisionModal';
@@ -53,6 +54,8 @@ const fetchAtOf = (ys) => Math.min(0.3, Math.max(0, 1 - 4 / ys));
 const secText = (v) => (v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1));
 const RESULT_DELAY = 3500;                   // 죽은 뒤 엔딩 크레딧(/result, C22)까지
 const MAX_FEED = 1200;                       // 화면에 남겨 둘 기록 줄 수 (인생 지도 말풍선이 옛 해 이야기도 찾게, 100년 × 한 해 5~8줄)
+// C11 비동기: AI 문장 알림을 받을 STOMP 주소 (API 주소의 http → ws, 로컬은 .env.development.local 의 VITE_API_URL)
+const WS_URL = (import.meta.env.VITE_API_URL || 'https://dev1.nextlife.now').replace(/^http/, 'ws') + '/ws';
 
 // 집중 코드 → 화면 문구 (EngineService.applyFocus·knowEff 기준)
 const FOCUS = {
@@ -160,7 +163,7 @@ function Flag({ cc }) {
 //   alert: 서버가 고른 '큰 사건' 문장 (alerts) 에 들어 있으면 경고등
 const toLines = (age, events, alerts) => (events || [])
   .filter((e) => e && e.logText)
-  .map((e) => ({ age, text: e.logText, big: !!e.eventId, fx: e, eventId: e.eventId, alert: (alerts || []).includes(e.logText), ...(e.eventType === 'INHERIT' ? { kind: 'ledger' } : {}) }));
+  .map((e) => ({ age, text: e.logText, big: !!e.eventId, fx: e, eventId: e.eventId, logId: e.logId, alert: (alerts || []).includes(e.logText), ...(e.eventType === 'INHERIT' ? { kind: 'ledger' } : {}) }));
 // 세상을 떠난 해의 상속 줄(INHERIT)은 사망 줄 뒤에 (원작 순서)
 const isInherit = (l) => l.fx?.eventType === 'INHERIT';
 
@@ -255,11 +258,41 @@ function PlayPage() {
 
   // ───────── 기록 ─────────
   const lineSeq = useRef(0); // 기록 줄마다 고유 번호 (React key)
+  // C11 비동기: STOMP 로 먼저 도착한 AI 문장 (logId → 문장)
+  //   AI 문장이 그 줄이 화면에 나오기 전에 올 수 있어서 보관해 두고, 줄을 넣을 때 바로 바꿔 넣음
+  const aiText = useRef(new Map());
   const pushLines = useCallback((lines) => {
     if (!lines.length) return;
-    const withId = lines.map((x) => ({ ...x, id: ++lineSeq.current }));
+    const withId = lines.map((x) => ({ ...x, id: ++lineSeq.current, text: (x.logId && aiText.current.get(x.logId)) || x.text }));
     setFeed((f) => [...withId.reverse(), ...f].slice(0, MAX_FEED));
   }, []);
+
+  // C11 비동기: 서버가 AI 문장을 다 만들면 /topic/narrate/{인생 번호} 로 알려 줌 → 이미 보이는 줄이면 그 줄만 교체
+  const narrLifeId = life?.lifeId;
+  useEffect(() => {
+    if (!narrLifeId) return;
+    const stomp = new Client({
+      brokerURL: WS_URL,
+      reconnectDelay: 5000,
+      onConnect: () => {
+        // 구독할 때 내가 누군지 같이 보냄 → 서버 문지기가 내 인생인지 확인 (채팅과 같은 방식)
+        const t = localStorage.getItem('token');
+        const g = localStorage.getItem('guestToken');
+        const who = { ...(t ? { token: t } : {}), ...(g ? { guestToken: g } : {}) };
+        stomp.subscribe(`/topic/narrate/${narrLifeId}`, (msg) => {
+          try {
+            const { logId, text } = JSON.parse(msg.body);
+            aiText.current.set(logId, text);
+            setFeed((f) => f.map((l) => (l.logId === logId ? { ...l, text } : l)));
+          } catch {
+            // 형식이 이상한 메시지는 무시 (기본 문구 그대로)
+          }
+        }, who);
+      },
+    });
+    stomp.activate();
+    return () => { stomp.deactivate(); };
+  }, [narrLifeId]);
 
   // 인생 지도: 방금 지나간 해의 상태 (서버 LIFE_YEAR_LOG 와 같은 값, 돈 내역은 진행 중에만)
   const remember = useCallback((l, age) => {
