@@ -4,6 +4,8 @@
 // 내 인생들 → /lives (전생 기록 · 특성 강화)
 // [집] 버튼  → /my          (마이페이지 · 개인정보 수정)
 // 로그인 정보는 localStorage(token, nickname, memberRole)에서 읽어요 (민승 Header 로직 그대로)
+// 휴대폰(640px 이하, 12/11 모바일 고도화): 위 메뉴는 숨기고 화면 아래에 탭 바 (시작 · 추모관 · 내 인생 · 마이/로그인)
+//   진행·출생·관리자·로그인 창처럼 자기 아래 버튼이 있는 화면에서는 탭 바를 숨김
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Button from './Button';
@@ -109,7 +111,21 @@ function Header() {
   const onLives = path.startsWith('/life');
   const onHome = path === '/my' || path.startsWith('/my/');
 
+  // 아래 탭 바를 숨길 화면 (자기 화면 아래쪽에 버튼이 있거나 탭이 필요 없는 곳)
+  const hideTabbar = ['/play', '/birth', '/admin', '/login', '/join', '/find', '/design-guide', '/village-test']
+    .some((p) => path === p || path.startsWith(p + '/'));
+  // 탭 바가 있는 동안 화면 맨 아래 내용이 가려지지 않게 body 에 표시 (ui.css 에서 아래 여백)
+  useEffect(() => {
+    document.body.classList.toggle('has-tabbar', !hideTabbar);
+    return () => document.body.classList.remove('has-tabbar');
+  }, [hideTabbar]);
+
+  const onStart = path === '/';
+  const onMemorial = path.startsWith('/memorial');
+  const goMe = () => (token ? navigate('/my') : navigate('/login', { state: { background } }));
+
   return (
+    <>
     <header className="header">
       <div className="header-in">
         <Link to="/" className="header-logo"><StarIcon size={16} />환승인생</Link>
@@ -162,6 +178,40 @@ function Header() {
         </div>
       </div>
     </header>
+    {!hideTabbar && (
+      <nav className="tabbar" aria-label="아래 메뉴">
+        <Link to="/" className={'tabbar-i' + (onStart ? ' on' : '')} aria-current={onStart ? 'page' : undefined}>
+          <StarIcon size={20} />
+          <span>시작</span>
+        </Link>
+        <Link to="/memorial" className={'tabbar-i' + (onMemorial ? ' on' : '')} aria-current={onMemorial ? 'page' : undefined}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M12 3c1.6 2 2 3.3 2 4.2a2 2 0 0 1-4 0C10 6.3 10.4 5 12 3z" />
+            <rect x="8.5" y="10" width="7" height="10" rx="1" />
+            <path d="M6 20h12" />
+          </svg>
+          <span>추모관</span>
+        </Link>
+        <Link to="/life/lives" className={'tabbar-i' + (onLives ? ' on' : '')} aria-current={onLives ? 'page' : undefined}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 5.5A1.5 1.5 0 0 1 5.5 4H11v16H5.5A1.5 1.5 0 0 1 4 18.5z" />
+            <path d="M20 5.5A1.5 1.5 0 0 0 18.5 4H13v16h5.5a1.5 1.5 0 0 0 1.5-1.5z" />
+          </svg>
+          <span>내 인생</span>
+        </Link>
+        <button type="button" className={'tabbar-i' + (onHome ? ' on' : '')} onClick={goMe}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+            strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="12" cy="8" r="4" />
+            <path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" />
+          </svg>
+          <span>{token ? '마이' : '로그인'}</span>
+        </button>
+      </nav>
+    )}
+    </>
   );
 }
 

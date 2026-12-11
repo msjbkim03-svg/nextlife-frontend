@@ -370,6 +370,24 @@
   .pp-age { font-size: 32px; }
   .pp-bgm input[type='range'] { display: none; }
 }
+/* 휴대폰 (12/11 모바일 고도화): 위에 붙는 진행 막대가 4줄(약 215px)이라 화면 4분의 1을 가림
+   → 나이 한 줄 + 버튼 한 줄(옆으로 밀어서 보기, 오른쪽 끝 흐리게)로 약 92px */
+@media (max-width: 640px) {
+  .pp-top-in { gap: 6px; padding-block: 6px; }
+  .pp-agebox { flex-basis: 100%; min-width: 0; gap: 10px; }
+  .pp-age { font-size: 28px; }
+  .pp-age small { font-size: 14px; }
+  .pp-speed {
+    flex-wrap: nowrap; width: 100%; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    padding: 0 24px 1px 0;
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+    mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent);
+  }
+  .pp-speed::-webkit-scrollbar { display: none; }
+  .pp-speed > * { flex: none; }
+  .pp-b, .pp-sps button, .pp-bgm button { min-height: 32px; font-size: 12px; padding: 0 10px; }
+  .pp-sps button { min-width: 32px; padding: 0 5px; }
+}
 
 /* 같은 해에 초점을 다시 고르면 앞서 고른 기록은 줄을 그어 지움 */
 .pp-feed li.fk-struck .x { text-decoration: line-through; text-decoration-color: var(--ink-light); color: var(--ink-light); }

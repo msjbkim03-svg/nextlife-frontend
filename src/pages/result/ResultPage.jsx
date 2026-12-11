@@ -600,6 +600,8 @@ function ResultView() {
                 <s style={{ left: `${Math.min(100, (le / Math.max(le, r.deathAge, 1)) * 100)}%` }} />
               </span>
             )}
+            {/* 12/11 재보정: 해마다 죽을 확률은 실제 생명표 (CC BY 3.0 IGO 출처 표기) */}
+            <span className={styles.numSrc}>사망 확률: UN 세계인구전망 2024 생명표 (CC BY 3.0 IGO)</span>
           </div>
           <div className={styles.num}>
             <span className={styles.numLabel}>가장 행복했던 때</span>

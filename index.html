@@ -3,8 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>환승인생</title>
+    <!-- PWA (12/11): 휴대폰 '홈 화면에 추가' → 주소창 없이 앱처럼 열림 -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#e6ebf1" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#27303f" media="(prefers-color-scheme: dark)" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="환승인생" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <!-- 링크 미리보기 (카카오톡·페이스북 등): 크롤러는 JS 를 실행하지 않아서 여기에 직접 적어야 함 -->
     <meta name="description" content="아시아 48개국 실제 통계로 다시 태어나는 인생 시뮬레이션 게임" />
     <meta property="og:type" content="website" />
@@ -61,5 +70,13 @@
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>
+    <!-- PWA 서비스 워커 (12/11): 배포 주소에서만 켬. localhost 개발 중에는 예전 화면이 남지 않게 끔 -->
+    <script>
+      if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('/sw.js').catch(function () {});
+        });
+      }
+    </script>
   </body>
 </html>

@@ -252,6 +252,34 @@ html { scrollbar-gutter: stable; }
 /* 좁은 화면: 메뉴 숨김 (원래 main.css에 있어서 메인을 한 번 거쳐야만 적용됐음 → 공통으로 옮김) */
 @media (max-width: 640px) {
   .header-nav { display: none; }
+  /* 12/11 모바일: 닉네임·남은 시간은 좁아서 숨기고 (로그아웃·집 버튼만), 헤더 여백 줄임 */
+  .header-user, .header-timer { display: none; }
+  .header-in { padding-left: var(--sp-3); padding-right: var(--sp-3); }
+}
+
+/* ---------- 휴대폰 아래 탭 바 (12/11 모바일 고도화) ---------- */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: var(--border);
+  }
+  .tabbar-i {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 48px; /* 손가락으로 누르기 좋은 높이 */
+    padding: 0; border: 0; background: none; cursor: pointer;
+    color: var(--ink-light); font: inherit; font-size: 11px; text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar-i.on { color: var(--primary); font-weight: 700; }
+  .tabbar-i:active { transform: scale(0.94); }
+  body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  /* 오른쪽 아래 떠 있는 테마 버튼이 탭 바와 겹치지 않게 위로 */
+  body.has-tabbar .theme-toggle { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- 게임 진행 바 (나이·속도) ---------- */

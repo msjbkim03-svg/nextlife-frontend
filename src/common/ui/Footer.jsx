@@ -63,7 +63,7 @@ function Footer() {
           </nav>
           <div className="site-foot-col site-foot-src">
             <b>데이터 출처</b>
-            <span>유엔 세계인구전망 2024 · 세계은행 공개 통계 · 각국 역사 자료</span>
+            <span>유엔 세계인구전망 2024 (생명표 포함, CC BY 3.0 IGO) · 세계은행 공개 통계 · 각국 역사 자료</span>
             <span>게임 속 인물과 사건은 통계를 바탕으로 만든 가상의 이야기예요.</span>
             <span className="site-foot-copy">© 2026 환승인생 팀</span>
           </div>
