@@ -437,7 +437,9 @@ function ResultView() {
 
     // 카톡 말풍선 카드 요약 표(itemContent): 왼쪽 항목은 5글자 이내, 감성 톤으로 정리
     const tierText = shareTierText(result);
-    const leVal = result.lifeExpectancy ? Math.round(result.lifeExpectancy) : null;
+    // 12/11: 이 세대 기대수명(cohortLe)이 있으면 그것과 비교 (없으면 태어난 연대 기대수명)
+    const leRaw = result.cohortLe || result.lifeExpectancy;
+    const leVal = leRaw ? Math.round(leRaw) : null;
     const leDiffVal = leVal != null ? result.deathAge - leVal : null;
     const lifeSpanText = leDiffVal == null
       ? `${result.deathAge}세`
@@ -541,7 +543,10 @@ function ResultView() {
   const k = r.krwPerUsd;
   const money = (usd) => (usd == null ? '-' : k ? won(usd, k) : '$' + Math.round(usd).toLocaleString('ko-KR'));
   const migrated = r.currentCountry !== r.birthCountry;
-  const le = r.lifeExpectancy ? Math.round(r.lifeExpectancy) : null;
+  // 12/11 재보정: 비교 기준 = 이 세대 기대수명 (살아가는 해마다 그해 생명표, 엔진 사망 판정과 같은 기준)
+  //   태어난 해 기대수명과 비교하면 의료가 좋아지는 동안 산 사람은 거의 다 '더 살았다'로 보였음 (예: 1960년생 한국 남자 51세 → 68세)
+  const cohort = r.cohortLe != null;
+  const le = cohort ? Math.round(r.cohortLe) : r.lifeExpectancy ? Math.round(r.lifeExpectancy) : null;
   const leDiff = le != null ? r.deathAge - le : null;
   const shown = stage < 0 ? r.events : (view.stages[stage]?.events || []);
   const logs = showAllLogs || stage >= 0 ? shown : shown.slice(0, 30);
@@ -591,7 +596,7 @@ function ResultView() {
             <b className={styles.numVal}>{r.deathAge}<small>세</small></b>
             {le != null && (
               <span className={styles.numSub}>
-                그 시대 기대수명 {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down}>{leDiff >= 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
+                {cohort ? `${r.birthYear}년생 기대수명` : '그 시대 기대수명'} {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down}>{leDiff >= 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
               </span>
             )}
             {le != null && (

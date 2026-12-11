@@ -876,9 +876,10 @@ function PlayPage() {
                           : `지금 행복 ${Math.round(life.happiness)} / ${Number(q.targetValue)} · 끝날 때 이 이상이면 성공`}
                       </small>
                     )}
-                    {q.questType === 'AGE_EXP' && life.lifeExpectancy != null && Number.isFinite(Number(q.targetValue)) && (
+                    {/* 12/11: 기준을 이 세대 기대수명(cohortLe, 살아가는 해마다 그해 생명표)으로, 없으면 태어난 해 기대수명 */}
+                    {q.questType === 'AGE_EXP' && (life.cohortLe ?? life.lifeExpectancy) != null && Number.isFinite(Number(q.targetValue)) && (
                       <small className="pp-qgoal">
-                        목표 {Math.ceil(life.lifeExpectancy + Number(q.targetValue))}세까지 (태어난 해 기대수명 {Math.round(life.lifeExpectancy)}세 + {Number(q.targetValue)}년)
+                        목표 {Math.ceil((life.cohortLe ?? life.lifeExpectancy) + Number(q.targetValue))}세까지 ({life.cohortLe != null ? `${life.birthYear}년생 기대수명` : '태어난 해 기대수명'} {Math.round(life.cohortLe ?? life.lifeExpectancy)}세 + {Number(q.targetValue)}년)
                       </small>
                     )}
                   </li>
