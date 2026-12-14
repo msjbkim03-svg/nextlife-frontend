@@ -16,6 +16,8 @@
 .ms-c1 { grid-area: c1; }
 .ms-c2 { grid-area: c2; min-width: 0; }
 .ms-c3 { grid-area: c3; }
+/* 12/14: 그리드 칸이 안의 내용(지구본 등) 최소 폭만큼 늘어나 폰에서 가로로 넘치던 것 (390px 화면에서 394px) → 칸이 화면보다 넓어지지 않게 */
+.ms-in > * { min-width: 0; }
 
 .ms-title { font-family: var(--font-hero); font-weight: var(--hero-weight); font-size: var(--fs-hero); margin: var(--sp-3) 0 0; letter-spacing: 2px; text-shadow: 0 0 40px var(--title-glow); }
 .ms-lead { color: var(--ink-sub); line-height: 1.7; margin: var(--sp-2) 0 var(--sp-4); }
@@ -58,10 +60,10 @@
 
 /* 태블릿 이하: 한 줄로 쌓기 */
 @media (max-width: 1080px) {
-  .ms-in { grid-template-columns: 1fr 1fr; grid-template-areas: 'hero hero' 'globe globe' 'c1 c1' 'c2 c3'; }
+  .ms-in { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: 'hero hero' 'globe globe' 'c1 c1' 'c2 c3'; }
 }
 @media (max-width: 640px) {
-  .ms-in { grid-template-columns: 1fr; grid-template-areas: 'hero' 'globe' 'c1' 'c2' 'c3'; padding: var(--sp-4) var(--sp-3); }
+  .ms-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'c1' 'c2' 'c3'; padding: var(--sp-4) var(--sp-3); }
   .ms-title { font-size: 52px; }
   .ms-acts { flex-direction: column; }
 }

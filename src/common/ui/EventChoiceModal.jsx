@@ -21,6 +21,7 @@
 import { useEffect, useRef, useState } from 'react';
 import DecisionModal from './DecisionModal';
 import { autoWaitSec, autoPickOf } from './autoPick';
+import { ro } from '../../engine/play/lifeText';
 import './ui.css';
 
 const FATE_MS = 700;   // '자동으로 선택하기' 단추로 고른 선택지를 보여 주는 시간
@@ -160,7 +161,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
       <DecisionModal open label="새 가족" meta={meta} title="이름을 지어 주세요"
         text={`${what}. 어떤 이름으로 부를까요? 비워 두면 그 나라에서 흔한 이름으로 지어요.`}
         options={[
-          { key: 'ok', title: nm ? `'${nm}'(으)로 정하기` : '흔한 이름으로 정하기' },
+          { key: 'ok', title: nm ? `${ro(`'${nm}'`)} 정하기` : '흔한 이름으로 정하기' },
           { key: 'back', title: '다시 고르기' },
         ]}
         onPick={(o) => {
