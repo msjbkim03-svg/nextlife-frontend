@@ -1,16 +1,122 @@
-# React + Vite
+# 환승인생 · Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+아시아 48개 나라의 실제 통계로, 무작위로 태어난 한 사람의 일생을 처음부터 끝까지 살아 보는 웹 인생 시뮬레이션의 화면입니다.
 
-Currently, two official plugins are available:
+> 한국정보교육원 「자바 풀스택 & 생성형 AI 서비스 개발」 과정 2차 팀 프로젝트 + 개인 고도화
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+**사이트**: https://www.nextlife.now · **백엔드**: [lifeproject-backend](https://github.com/yds4567-ux/lifeproject-backend)
 
-## React Compiler
+| 메인 | 플레이 | 결과 |
+|---|---|---|
+| <img src="docs/main.png" width="250"> | <img src="docs/play.png" width="250"> | <img src="docs/result.png" width="250"> |
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 만든 이유
 
-## Expanding the ESLint configuration
+"내가 다른 나라, 다른 시대에 태어났다면 어떻게 살았을까?"라는 질문에서 시작했습니다.
+통계 숫자를 표로 보여 주는 대신, 그 숫자를 따라 1년씩 흘러가는 한 사람의 삶을 화면으로 보여 주면 나라와 시대의 차이가 더 와닿을 거라고 생각했습니다.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## 프로젝트 정보
+
+| 항목 | 내용 |
+|---|---|
+| 기간 | 2026.11.16 ~ 12.09 (팀 프로젝트) / 12.10 ~ 12.14 (개인 고도화) |
+| 인원 | 3명 (팀장 유동현, 장윤아, 김민승 · 시작 4명 중 1명 하차) |
+| 형태 | React SPA + PWA (Spring Boot REST API와 통신) |
+
+## 기술 스택
+
+| 구분 | 사용 기술 |
+|---|---|
+| Frontend | React 19, Vite 8, React Router 7, Zustand |
+| 통신 | Axios, STOMP over WebSocket |
+| 그래픽 | react-globe.gl · three.js (실시간 지구본), Canvas 픽셀 아트 (엔딩 필름) |
+| 앱 | PWA (Web App Manifest, Service Worker) |
+| 배포 | Firebase Hosting |
+| 협업 | Git, GitHub |
+
+## 주요 기능
+
+- **메인**: 태어날 연대 고르기, 지금 아시아에서 살아가는 사람과 막 떠난 사람을 보여 주는 실시간 지구본
+- **플레이**: 1·2·4·8·12·16배속과 멈춤, 나이에 따라 바뀌는 마을 장면(집·학교·일터·보건소), 해마다 고르는 '올해의 초점'
+- **결정 창**: 선택 이벤트·직업 제안·이민 목적지를 같은 창으로, 숫자 키로 고르기, 읽을 시간만큼 기다리는 자동 결정
+- **돈 쓰기 · 투자**: 물건 사기, 여행·건강검진 같은 일 하기, 예금·주식 (금액은 '한국 체감 원'으로 표시)
+- **결과**: 출생 세대 기대수명과 비교한 수명, 행복한 해·힘든 해를 보여 주는 인생 지도, AI 인생 이야기와 묻고 답하기
+- **엔딩 필름**: 삶의 장면을 Canvas 픽셀 아트로 그려 음악과 함께 재생, 끝에 이 인생에 쓰인 자료 출처
+- **추모관 · 마이페이지 · 퀘스트 · 마을 채팅 · 관리자 대시보드**
+- **모바일 · PWA**: 폰 세로 화면 배치, 홈 화면에 앱처럼 설치
+
+## 역할 분담
+
+| 이름 | 담당 |
+|---|---|
+| 유동현 (팀장) | 일정 관리·기능 분담, 메인·출생·플레이·결과 화면, **공통 디자인**(`common/ui`), 엔딩 필름, 관리자 대시보드, 모바일·PWA |
+| 장윤아 | 캐릭터·마을 화면, 이벤트 관리 |
+| 김민승 | 회원(가입·로그인·찾기·마이페이지), 추모관 |
+
+## 구현 포인트
+
+### 1. 직접 그린 픽셀 장면으로 만드는 엔딩 필름
+
+삶이 끝나면 그 인생의 기록(가족·직업·사건·사는 곳)을 장면 목록으로 바꾸고, 장면마다 Canvas에 픽셀 그림을 그려 음악과 함께 1분 안팎의 필름으로 재생합니다. 이미지 파일 없이 코드로 그리기 때문에 인생마다 다른 장면이 나옵니다.
+
+<img src="docs/film.png" width="340">
+
+### 2. 읽을 시간만큼 기다리는 자동 결정
+
+자동 결정을 켜 두면, 결정 창의 글자 수(공백 제외) ÷ 4.5초를 10~28초 사이로 맞춘 만큼 기다린 뒤 미리 표시해 둔 선택으로 넘어갑니다. 16배속이면 절반만 기다리고, 카드를 누르면 바로 멈춥니다.
+
+### 3. 화면은 늘 최신, 빌드 파일만 캐시하는 PWA
+
+서비스 워커가 화면(HTML)은 네트워크를 먼저 쓰고, 이름에 해시가 붙은 빌드 파일만 캐시합니다. API 요청은 건드리지 않아서 게임 데이터가 캐시 때문에 꼬이지 않고, 개발 중(localhost)에는 서비스 워커를 등록하지 않습니다.
+
+## 트러블슈팅
+
+### 1. 폰에서 메인 화면이 가로로 넘쳐 글과 버튼이 잘림 — 유동현
+
+<img src="docs/mobile_fix.png" width="520">
+
+- **문제**: 폭 390px 화면에서 메인 화면이 394px로 넓어져 가로 스크롤이 생기고, 문장과 버튼 오른쪽이 잘림 (왼쪽 사진)
+- **원인**: 그리드 칸을 `1fr`로 줬는데, `1fr`의 최소 크기는 안에 든 내용(지구본 패널)의 최소 폭이라 칸이 화면보다 넓어졌음
+- **해결**: 칸을 `minmax(0, 1fr)`로 바꾸고 그리드 자식에 `min-width: 0`을 줘 화면 폭을 넘지 않게 함 (오른쪽 사진)
+- **배운 점**: 모바일 확인은 브라우저 창을 줄여 보는 것보다, 실제 폰 폭에서 `scrollWidth`가 화면 폭을 넘는 요소를 찾아보는 게 확실하다는 것
+
+### 2. 안내 문구에 "(으)로"가 그대로 보임 — 유동현
+
+- **문제**: 자동 결정 안내가 "'벌이에서 조금씩 떼어 갚는다'(으)로 넘어가요"처럼 나옴
+- **원인**: 선택지 제목이 그때그때 달라 조사를 정하지 못하고 "(으)로"를 그대로 붙여 두었음
+- **해결**: 마지막 글자의 받침을 보고 "로/으로"를 고르는 함수(`ro`)를 결정 창과 반려동물 이름 창에 적용
+- **배운 점**: 한국어 화면은 조사까지 데이터에 맞춰야 어색하지 않다는 것
+
+## 고도화 (12.10 ~ 12.14)
+
+| 구분 | 내용 |
+|---|---|
+| 모바일 | 플레이·결과·엔딩 필름·메인 반응형, 메인 가로 넘침 수정 |
+| PWA | Manifest·아이콘·Service Worker 적용, 홈 화면 설치 |
+| 콘텐츠 | 참고했던 서비스와 겹치던 화면 문장을 다시 쓰고, 엔딩 필름 그림이 직접 그린 것인지 대조 검증, 데이터 출처 표기 |
+| 품질 | 조사 처리, eslint 오류 0, 빌드 확인 |
+
+## 실행 방법
+
+```bash
+npm install
+npm run dev      # http://localhost:5173
+```
+
+- 로컬 백엔드를 쓰려면 `.env.development.local`에 `VITE_API_URL=http://localhost:8080`을 적습니다. 없으면 배포 서버를 씁니다.
+
+```bash
+npm run build    # dist/
+npm run lint
+```
+
+## 데이터 출처
+
+UN World Population Prospects 2024 (CC BY 3.0 IGO) · World Bank WDI (CC BY 4.0) · UCDP/PRIO (CC BY 4.0) · Gapminder (CC BY 4.0)
+
+기획 참고: [80억 분의 1 (1in8b.life)](https://1in8b.life). 문장·게임 수치·그림·계산식은 고도화 과정에서 모두 직접 다시 만들었습니다.
+
+## 개선하고 싶은 점
+
+- 화면이 큰 컴포넌트(`PlayPage.jsx` 약 1,600줄)에 몰려 있어, 진행·결정·돈 쓰기 단위로 나누고 싶습니다.
+- 자동 테스트가 백엔드 API 위주라, 화면 동작도 Playwright 같은 도구로 테스트하고 싶습니다.
