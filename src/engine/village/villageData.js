@@ -84,7 +84,7 @@ export function workPlaceOf(life) {
   return hit ? hit[1] : 'work';
 }
 
-// 행복에 따른 하늘 (원작 mood): 35 미만 흐림·비 / 70 넘으면 맑음 / 그 사이·모름은 보통
+// 행복에 따른 하늘: 35 미만 흐림·비 / 70 넘으면 맑음 / 그 사이·모름은 보통
 export function moodOf(happiness) {
   if (happiness == null) return 'mid';
   if (happiness < 35) return 'low';

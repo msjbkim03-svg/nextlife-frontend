@@ -1,4 +1,4 @@
-/* C03 인생 진행 화면 (/play) - 원작(1in8b) 진행 화면 구색
+/* C03 인생 진행 화면 (/play)
    색은 전부 공통 변수(design.css) → 라이트는 노을 코랄, 다크는 예전 밤하늘로 같이 바뀌어요. */
 .pp {
   --pp-gap: 20px;
@@ -15,7 +15,7 @@
 }
 .pp-wrap { max-width: 1440px; margin: 0 auto; padding-inline: 24px; }
 
-/* ───── 진행 막대 (원작 topbar) ───── */
+/* ───── 진행 막대 ───── */
 .pp-top {
   position: sticky;
   top: 65px; /* 공통 머리글(64px + 선 1px) 아래 */
@@ -76,7 +76,7 @@
   box-shadow: var(--shadow);
 }
 
-/* ───── 세 칸 배치 (원작: 320px | 가운데 | 340px) ───── */
+/* ───── 세 칸 배치 (320px | 가운데 | 340px) ───── */
 .pp-life {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr) 340px;
@@ -235,7 +235,7 @@
 .pp-end { border-color: var(--primary); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .pp-end p { margin: 0; }
 
-/* ───── 인생 기록 (원작 feed: 나이 | 문장) ───── */
+/* ───── 인생 기록 (나이 | 문장) ───── */
 .pp-tgline { margin: -2px 0 6px; font-size: 12.5px; color: var(--ink-light); }
 .pp-feed { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
 .pp-feed li {
@@ -247,7 +247,7 @@
 .pp-feed li:last-child { border-bottom: 0; }
 .pp-feed .a { font-family: var(--font-mono); font-size: 12px; color: var(--ink-light); padding-top: 3px; }
 .pp-feed li.fk-big .x { font-weight: 650; color: var(--ink); }
-/* 원작 기록 색 (원작 .feed li.* 와 같은 규칙, 색은 우리 밤하늘 변수로): 클래스 앞에 fk- (다른 화면 클래스와 안 겹치게)
+/* 기록 색 (색은 우리 밤하늘 변수로): 클래스 앞에 fk- (다른 화면 클래스와 안 겹치게)
    bad 빨강 · ms 청록 · hist 회색 작은 글씨 + 왼쪽 줄 + 나이 옆 ◆ · warm 진한 글씨 + 나이 옆 금색 점
    loss 굵게 + 나이 옆 ✿ · note 제목 글꼴 청록 · dec 작은 회색 + ▸ · death 큰 제목 글꼴 · ledger 작은 돈 줄 */
 /* 중요도 단계 (11/23 세분화): 큰 일은 옅은 바탕 + 왼쪽 줄로 떠 보이게, 작은 일은 글씨 색만 */
@@ -286,7 +286,7 @@
 @media (prefers-reduced-motion: reduce) { .pp-alert i, .pp-feed li.fk-alert { animation: none; } }
 .pp-feed li.fk-note .x { color: var(--teal); font-family: var(--font-display); font-size: 15.5px; }
 .pp-feed li.fk-dec .x { color: var(--ink-sub); font-size: 13px; }
-/* 결정 결과 줄 위의 작은 질문 (원작 q): 따로 '결정:' 줄을 두지 않음 (11/23) */
+/* 결정 결과 줄 위의 작은 질문: 따로 '결정:' 줄을 두지 않음 (11/23) */
 .pp-feed .pp-q { display: block; margin-bottom: 2px; font-size: 11.5px; font-weight: 500; color: var(--ink-light); }
 .pp-feed .pp-q::before { content: '▸ '; color: var(--primary); }
 .pp-feed li.fk-dec .x::before { content: '▸ '; color: var(--primary); }
@@ -306,7 +306,7 @@
 .pp-fam .bond { font-weight: 400; font-size: 12px; color: var(--ink-sub); }
 .pp-fam .row.gone span:last-child { color: var(--ink-light); font-weight: 400; }
 
-/* ───── 같은 1초에 태어난 사람들 (원작 companions) ───── */
+/* ───── 같은 1초에 태어난 사람들 ───── */
 .pp-peers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .pp-peers li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .pp-peers li:last-child { border-bottom: 0; }
@@ -331,7 +331,7 @@
 .pp-gridkey span { display: inline-flex; align-items: center; gap: 3px; }
 .pp-gridkey i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--line); }
 
-/* 인생 지도 말풍선 (원작 #tip) */
+/* 인생 지도 말풍선 */
 .pp-maptip { position: fixed; z-index: 50; width: 280px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--panel); color: var(--ink-sub); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18); font-size: 12.5px; line-height: 1.55; pointer-events: none; }
 .pp-maptip b { color: var(--ink); }
 

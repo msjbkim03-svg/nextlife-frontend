@@ -9,10 +9,10 @@
 //   - 내 돈으로 되면: "집·땅값 3,400만 원 · 내 돈 1,200만 원" (한국 체감)
 //   - 모자라지만 대출이 되면: 대출액·이자를 보여 주고 한 번 더 눌러야 결정
 //   - 대출로도 안 되면: 고를 수 없음 ("돈이 모자라요")
-// 자동으로 선택하기 (원작 '자동으로 맡기기', 11/20 이름 바꿈 - 예전 '운에 맡기기'):
+// 자동으로 선택하기 (11/20 이름 바꿈 - 예전 '운에 맡기기'):
 //   - '자동으로 선택하기' 단추: 고를 수 있는 선택지 가운데 하나를 무작위로 골라 잠깐 보여 준 뒤 결정
 //     (대출이 드는 선택지는 다른 게 있으면 빼요)
-//   - '앞으로 나오는 선택도 자동으로' 체크: 켜 두면 원작처럼 고를 칸을 먼저 표시하고 진행 막대와 함께
+//   - '앞으로 나오는 선택도 자동으로' 체크: 켜 두면 고를 칸을 먼저 표시하고 진행 막대와 함께
 //     글 길이만큼(5~14초, 16배속이면 절반) 기다린 뒤 넘어가요 (auto / onAutoChange, localStorage 'autoChoice')
 //     그 전에 직접 고르면 직접 고른 게 들어가고, 카드를 누르면 이번 창은 자동 결정을 멈춰요
 // 꼭 골라야 하는 창이라 바깥을 눌러도 안 닫혀요. 고르는 중(busy)에는 버튼이 잠겨요.
@@ -50,9 +50,9 @@ const effLine = (c) => {
   return out.join(' · ');
 };
 
-// 돈은 원작처럼 한국 체감 원으로 (krw = 엔진 life.krwPerUsd, 없으면 850)
+// 돈은 한국 체감 원으로 (krw = 엔진 life.krwPerUsd, 없으면 720)
 const wonOf = (krw) => (v) => {
-  const w = Math.abs(v || 0) * (krw || 850);
+  const w = Math.abs(v || 0) * (krw || 720);
   if (w >= 1e8) return (w >= 1e9 ? Math.round(w / 1e8).toLocaleString() : String(Math.round(w / 1e7) / 10)) + '억 원';
   if (w >= 1e4) return Math.round(w / 1e4).toLocaleString() + '만 원';
   return (Math.round(w / 100) * 100).toLocaleString() + '원';
@@ -75,10 +75,10 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
   const [fate, setFate] = useState(null);   // 운이 고른 선택지 (잠깐 표시한 뒤 결정)
   const [stopped, setStopped] = useState(false); // 카드를 눌러 이번 창의 자동 결정을 멈춤 (창은 이벤트마다 새로 만들어짐)
   const chooseRef = useRef(onChoose);
-  // 반려동물 이름 (원작 petNameAsk): 엔진 반려동물 창에만 이름 칸, 비우면 서버가 그 나라 흔한 이름으로
+  // 반려동물 이름: 엔진 반려동물 창에만 이름 칸, 비우면 서버가 그 나라 흔한 이름으로
   const [petName, setPetName] = useState('');
   const nameRef = useRef('');
-  // 반려동물을 들이는 선택지를 누르면 이름 짓기 단계 (원작처럼 고른 뒤에 이름을 물음) - 그 선택지 번호
+  // 반려동물을 들이는 선택지를 누르면 이름 짓기 단계 (고른 뒤에 이름을 물음) - 그 선택지 번호
   const [naming, setNaming] = useState(null);
   // 유언장 (ENG_WILL): 유언장 끝에 남길 말 (선택, 비우면 없음)
   const [willWords, setWillWords] = useState('');
@@ -95,7 +95,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
     setFate(pool[Math.floor(Math.random() * pool.length)].choiceId);
   };
 
-  // 자동 결정 (원작): 고를 것을 먼저 정해 표시하고, 읽을 시간만큼 기다린 뒤 넘어감
+  // 자동 결정: 고를 것을 먼저 정해 표시하고, 읽을 시간만큼 기다린 뒤 넘어감
   //   반려동물 이름 짓기 단계(naming)에선 멈춤: 고른 '들인다' 대신 다른 선택지로 자동 결정되던 것 (11/30)
   const autoOn = !!(open && event && auto && !stopped && !fate && naming == null);
   const autoPick = autoOn ? autoPickOf(fateCandidates(event.choices, costs), `${event.eventId}|${age}|${event.title}`) : null;
@@ -185,7 +185,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
       title={event.title || '인생의 갈림길'} text={event.logText}
       options={choices.map((c) => {
         const k = costOf(c);
-        // 선택지 끝의 괄호 설명은 아랫줄로 (원작 sub: '한 해 약 ○○ · 10~15년 함께')
+        // 선택지 끝의 괄호 설명은 아랫줄로 ('한 해 약 ○○ · 10~14년 함께')
         const m = /^(.*\S)\s*\(([^()]+)\)$/.exec(c.choiceText || '');
         let sub = showEffects ? effLine(c) : undefined;
         let note;

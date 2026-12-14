@@ -561,7 +561,7 @@ function ResultView() {
             <Figure look={lookOf({ gender: r.gender, age: r.deathAge, costume: filmWear })} />
           </div>
           <div className={styles.heroText}>
-            <p className={styles.eyebrow}>한 사람의 일생이 끝났어요</p>
+            <p className={styles.eyebrow}>한 사람의 삶이 막을 내렸어요</p>
             <h1 className={styles.name}>{r.name}</h1>
             <p className={styles.where}>
               <Flag cc={r.birthCountry} size={24} />
@@ -623,7 +623,7 @@ function ResultView() {
             {!r.avgIncome ? (
               <>
                 <b className={styles.numVal}>소득 없음</b>
-                <span className={styles.numSub}>{r.deathAge < 18 ? '돈을 벌 나이가 되기 전에 세상을 떠났어요.' : '일해서 번 돈이 없었어요.'}</span>
+                <span className={styles.numSub}>{r.deathAge < 18 ? '스스로 돈을 벌기 전에 삶이 끝났어요.' : '일해서 번 돈이 없었어요.'}</span>
               </>
             ) : (
               <>

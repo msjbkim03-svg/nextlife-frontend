@@ -80,7 +80,7 @@ function MemorialRoomPage() {
       return { ok: true, error: "" };
     } catch (e) {
       if (e.response?.status === 401) { goLogin(); return { ok: false, error: "" }; }
-      return { ok: false, error: formatErrorMsg(e, "추모관을 열지 못했어요.") };
+      return { ok: false, error: formatErrorMsg(e, "추모관 문을 열지 못했어요.") };
     }
   };
 
@@ -108,7 +108,7 @@ function MemorialRoomPage() {
       if (e.response?.status === 400 && msg === "이미 촛불을 켰어요.") {
         setRoom({ ...room, myCandle: true });
       } else {
-        setNotice(msg || "촛불을 켜지 못했어요. 잠시 뒤 다시 해 주세요.");
+        setNotice(msg || "촛불이 켜지지 않았어요. 잠시 뒤 다시 해 주세요.");
       }
     }
   };
@@ -224,7 +224,7 @@ function MemorialRoomPage() {
 
         {/* 왼쪽 촛불 카드 바로 아래 (11/30 동현님: 화면 맨 아래 가운데 → 왼쪽 칸에 붙임, 좁은 화면에선 맨 아래) */}
         <Panel className={s.bottom}>
-          <p>당신은 80억 명 가운데<br />어디에서, 누구로 태어날까요?</p>
+          <p>다음 생에는<br />어느 나라, 어떤 집에서 시작하게 될까요?</p>
           <Button type="primary" block onClick={() => navi("/")}>나도 태어나 보기</Button>
           <div className={s.bottomActs}>
             <Button size="sm" onClick={() => navi(`/result/${lifeId}?detail=1`)}>인생 기록</Button>

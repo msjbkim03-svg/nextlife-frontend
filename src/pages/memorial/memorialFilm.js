@@ -16,7 +16,7 @@ export function filmPhotos(plan, wear, fallback = []) {
     if (x.kind === "title") { age = 0; text = x.f?.t; }
     else if (x.kind === "moment") { age = x.f.a; text = x.f.t; }
     else if (x.kind === "death") text = plan.died;
-    else if (x.kind === "funeral") text = typeof plan.funeral === "string" ? plan.funeral : "마지막 길을 배웅했다.";
+    else if (x.kind === "funeral") text = typeof plan.funeral === "string" ? plan.funeral : "마지막 인사를 건넸다.";
     return { age, text, v: withWear(x.v, wear) };
   });
 }

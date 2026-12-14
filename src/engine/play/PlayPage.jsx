@@ -1,16 +1,16 @@
-// C03 인생 진행 화면 (주소: /play) - 원작(1in8b) 진행 화면 구색을 따름
+// C03 인생 진행 화면 (주소: /play)
 //   위: 진행 막대 (나이 · 연도 · 한 해 진행 막대 · 멈춤 · 배속 1~16× · 다음 결정까지 · 음악 · 나가기)
 //   왼쪽: 신원 기록(여권 카드) · 상태(능력치) · 살림 (한국 체감 원, 소득 위치, 지난 1년 순자산 내역, 내 물건, 주로 다니는 곳)
 //         + '돈 쓰기 · 투자' 단추 (C06-3 ShopSheet: 물건 사기 · 여행·용돈 같은 돈 쓰기 · 여유 자금 굴리기, 여는 동안 시간 멈춤)
 //   가운데: 마을(게임 화면) · 올해의 초점(칩, 진행을 멈추지 않음) · 인생 기록
 //   오른쪽: 가족과 삶 · 같은 1초에 태어난 사람들 · 인생 지도 · 생존 곡선 · 나라
-// - 시간 흐름은 원작과 같아요: 1배속에서 한 해 = 3600 ÷ 기대수명 초 (12~120초, 기대수명까지 약 1시간)
+// - 시간 흐름: 1배속에서 한 해 = 3600 ÷ 기대수명 초 (12~120초, 기대수명까지 약 1시간)
 //   배속 1·2·4·8·12·16×, '다음 결정까지'는 결정 창이 뜰 때까지 빠르게 감기
 // - 한 해 막대가 30%쯤 찼을 때 서버에 그해를 요청(POST /api/engine/next)하고 (빠른 배속은 더 일찍),
 //   그해 일어난 일을 남은 막대 동안 고르게 하나씩 보여 준 뒤, 막대가 다 차면 나이가 올라가요
 //   → 그 전에 바꾼 '올해의 초점'은 그해 계산에 바로 들어가고, 그 뒤에 바꾸면 다음 해부터
-// - 인생 지도 칸에 마우스를 올리거나 누르면 그해 행복·건강·순자산·큰 일 (원작 인생 지도 말풍선, GET /api/engine/years)
-// - 나라 패널은 그해와 가장 가까운 연대의 나라·권역 통계 (원작 나라 패널, GET /api/engine/country)
+// - 인생 지도 칸에 마우스를 올리거나 누르면 그해 행복·건강·순자산·큰 일 (GET /api/engine/years)
+// - 나라 패널은 그해와 가장 가까운 연대의 나라·권역 통계 (GET /api/engine/country)
 // - 출생 화면에서 state.life 로 들어오거나, 새로고침·이어하기면 GET /api/engine/current 로 불러옴
 // - 큰 결정(선택 이벤트 C09, 이민 목적지 C10, 직업 제안 C06)만 창으로 띄우고 진행을 멈춤
 //   선택 이벤트는 '자동으로 선택하기'로 무작위 결정, '앞으로도 맡기기'를 켜면 알아서 골라요 (localStorage autoChoice)
@@ -35,14 +35,14 @@ import { survivalCurve } from './lifeCurve';
 import useBgm from './useBgm';
 import ShopSheet from './ShopSheet';
 import CostumeSheet from '../../pages/costume/CostumeSheet';
-import { won, ppp, PPP_TIP, rankStr, splitMoney, feedKind, belongings, commute, traitLine, ro, iga, ownNames, countryWithHist } from './lifeText';
+import { won, ppp, PPP_TIP, rankStr, splitMoney, feedKind, belongings, commute, traitLine, ro, ownNames, countryWithHist } from './lifeText';
 import { TRAIT_VIEW } from '../../utils/traits';
 import { formatErrorMsg } from '../../utils/bannedMsg';
 import './play.css';
 
-// ───────── 시간 (원작과 같은 공식) ─────────
-const PACE_MIN = 60;                         // 기대수명까지 약 60분 (원작 기본값)
-const SPEEDS = [1, 2, 4, 8, 12, 16];         // 원작과 같은 배속
+// ───────── 시간 ─────────
+const PACE_MIN = 60;                         // 기대수명까지 약 60분
+const SPEEDS = [1, 2, 4, 8, 12, 16];         // 배속
 const FF_SEC = 0.6;                          // '다음 결정까지' 감을 때 한 해 길이 (초)
 const yearSecOf = (le) => Math.min(120, Math.max(12, (PACE_MIN * 60) / Math.max(le || 70, 60)));
 // 그해 요청 시점 (막대 비율): 한 해의 앞 30% 안에서 요청하고, 그해 일은 남은 70% 막대에 고르게 나눠 보여 줌
@@ -118,7 +118,7 @@ const money = (v) => {
   return (n < 0 ? '-$' : '$') + Math.abs(n).toLocaleString();
 };
 
-// 큰 수 (원작 koBig): 1억 이상 "1.4억", 1만 이상 "5,170만", 그 아래 쉼표
+// 큰 수: 1억 이상 "1.4억", 1만 이상 "5,170만", 그 아래 쉼표
 const koBig = (v) => {
   if (v == null) return '—';
   const n = Math.abs(v);
@@ -161,12 +161,12 @@ function Flag({ cc }) {
 const toLines = (age, events, alerts) => (events || [])
   .filter((e) => e && e.logText)
   .map((e) => ({ age, text: e.logText, big: !!e.eventId, fx: e, eventId: e.eventId, alert: (alerts || []).includes(e.logText), ...(e.eventType === 'INHERIT' ? { kind: 'ledger' } : {}) }));
-// 세상을 떠난 해의 상속 줄(INHERIT)은 사망 줄 뒤에 (원작 순서)
+// 세상을 떠난 해의 상속 줄(INHERIT)은 사망 줄 뒤에
 const isInherit = (l) => l.fx?.eventType === 'INHERIT';
 
 const PET_WORD = { d: '강아지', c: '고양이', h: '햄스터', r: '토끼', b: '앵무새', f: '물고기' };
 
-// 결정 줄 (원작 '결정: …' ▸): 고른 것의 이름을 결정 요청 전에 지금 상태에서 찾아 둠
+// 결정 줄: 고른 것의 이름을 결정 요청 전에 지금 상태에서 찾아 둠
 //   선택지 끝의 괄호 설명은 뺌 (예: '고양이를 들인다 (12~18년 함께 …)' → '고양이를 들인다')
 const decLabel = (l, url, body) => {
   if (!l) return null;
@@ -186,7 +186,7 @@ const decLabel = (l, url, body) => {
 const yearEndLines = (d, age) => {
   const out = [];
   if (age >= 18 && d.moneyDelta) {
-    // 누르면 그해 돈 내역 (원작 ledger 펼치기)
+    // 누르면 그해 돈 내역
     out.push({ age, kind: 'ledger', text: `지난 1년 순자산 ${won(d.moneyDelta, d.krwPerUsd, true)} (한국 체감)`, flow: d.moneyFlow || [], krw: d.krwPerUsd });
   }
   if (d.status === 'ENDED') {
@@ -211,7 +211,7 @@ function PlayPage() {
   const [openLedger, setOpenLedger] = useState(null);  // 펼친 '지난 1년 순자산' 줄 (돈 내역)
   const [busy, setBusy] = useState(false);            // 결정 요청 중
   const [skipJobAge, setSkipJobAge] = useState(null); // 이 나이엔 직업 제안 건너뜀
-  // 잠시 멈춤 (원작 reflect): 5·15·30·50·70세에 한 번, 이미 본 나이는 이 브라우저에 기억 ('인생번호:나이')
+  // 잠시 멈춤: 5·15·30·50·70세에 한 번, 이미 본 나이는 이 브라우저에 기억 ('인생번호:나이')
   const [reflectOff, setReflectOff] = useState(() => { try { return localStorage.getItem('reflectOff') === 'Y'; } catch { return false; } });
   const [reflectDone, setReflectDone] = useState(() => { try { return JSON.parse(localStorage.getItem('reflectDone') || '[]'); } catch { return []; } });
   const [destPick, setDestPick] = useState(null);     // 이민 목적지: 한 번 누르면 표시, 한 번 더 누르면 결정
@@ -230,7 +230,7 @@ function PlayPage() {
   const [endName, setEndName] = useState('');          // 확인용으로 입력한 이름
   const [endBusy, setEndBusy] = useState(false);
   const [endErr, setEndErr] = useState('');
-  // 선택 이벤트를 운에 맡기기 (원작 '자동으로 맡기기', 이 브라우저에 기억)
+  // 선택 이벤트를 자동으로 고르기 (이 브라우저에 기억)
   const [autoChoice, setAutoChoiceState] = useState(() => {
     try { return localStorage.getItem('autoChoice') === 'Y'; } catch { return false; }
   });
@@ -334,7 +334,7 @@ function PlayPage() {
     setBusy(true);
     try {
       const label = decLabel(l, url, body);
-      // 원작처럼 따로 '결정:' 줄을 두지 않고, 결과 줄 위에 무엇을 물었는지 작게 (원작 log 의 q)
+      // 따로 '결정:' 줄을 두지 않고, 결과 줄 위에 무엇을 물었는지 작게
       const q = url.endsWith('/job') ? '일자리' : url.endsWith('/destination') ? '어디로 갈까?' : l.pendingEvent?.title;
       const res = await client.post(url, { lifeId: l.lifeId, guestToken, ...body });
       setLife(res.data);
@@ -440,7 +440,7 @@ function PlayPage() {
   }
 
   // 결정 운에 맡기기: 직업 제안·이민 목적지 (선택 이벤트는 EventChoiceModal 이 직접 처리)
-  //   '자동 결정'이 켜져 있으면 원작처럼 고를 것을 먼저 표시하고 글 길이만큼(5~14초) 기다린 뒤 넘어감
+  //   '자동 결정'이 켜져 있으면 고를 것을 먼저 표시하고 글 길이만큼(5~14초) 기다린 뒤 넘어감
   //   창(버튼 밖)을 누르면 그 창은 자동 결정을 멈춤 (autoStopAt: 멈춘 창의 나이·종류)
   const fateJob = useCallback(() => {
     const offers = lifeRef.current?.jobOffers || [];
@@ -596,7 +596,7 @@ function PlayPage() {
   }, []);
   const closeCostume = useCallback(() => setCostumeOpen(false), []);
 
-  // 다른 탭으로 가면 멈췄다가(멈춤 버튼은 그대로), 돌아오면 다시 진행 (원작과 같음)
+  // 다른 탭으로 가면 멈췄다가(멈춤 버튼은 그대로), 돌아오면 다시 진행
   useEffect(() => {
     const onVis = () => setHidden(document.hidden);
     document.addEventListener('visibilitychange', onVis);
@@ -646,7 +646,7 @@ function PlayPage() {
     return () => { alive = false; };
   }, [life?.lifeId, traitKey, guestToken]);
 
-  // 인생 지도 말풍선은 화면을 굴리면 닫힘 (원작과 같음)
+  // 인생 지도 말풍선은 화면을 굴리면 닫힘
   useEffect(() => {
     if (!mapTip) return undefined;
     const close = () => setMapTip(null);
@@ -733,7 +733,7 @@ function PlayPage() {
 
   return (
     <div className="pp">
-      {/* ───── 진행 막대 (원작 topbar) ───── */}
+      {/* ───── 진행 막대 ───── */}
       <header className="pp-top">
         <div className="pp-wrap pp-top-in">
           <div className="pp-agebox">
@@ -925,10 +925,10 @@ function PlayPage() {
               <h3 className="pp-h"><span>올해의 초점</span>{focusOpts.length > 0 && <span className="pp-lbl">언제든 바꿀 수 있어요</span>}</h3>
               <div className="pp-status">{stageText || '아기'} · {town} · {countryName}</div>
               {focusOpts.length === 0 ? (
-                <p className="pp-sub pp-baby">아직 어려서 부모님이 키우는 중이에요. 여섯 살이 되면 한 해를 어디에 쓸지 고를 수 있어요.</p>
+                <p className="pp-sub pp-baby">지금은 부모님 품에서 자라는 때예요. 여섯 살부터는 한 해 동안 마음 쏟을 곳을 직접 정해요.</p>
               ) : (
                 <>
-                  {life.needFocus && <p className="pp-tip">새 시기가 시작됐어요. 올 한 해를 어디에 쓸지 골라 보세요. 고르지 않으면 알아서 정해져요.</p>}
+                  {life.needFocus && <p className="pp-tip">삶의 새 단계예요. 올해 무엇에 힘을 쏟을지 정해 주세요. 그냥 두면 자동으로 골라요.</p>}
                   <div className="pp-chips">
                     {focusOpts.map((f) => (
                       <button key={f} type="button" className="pp-chip" aria-pressed={life.focusCode === f}
@@ -1014,7 +1014,7 @@ function PlayPage() {
 
           <section className="pp-panel">
             <h3 className="pp-h"><span>인생 지도</span><span className="pp-lbl">한 칸 = 1년</span></h3>
-            {/* 원작처럼 칸에 마우스를 올리면(터치는 누르면) 그해 말풍선 */}
+            {/* 칸에 마우스를 올리면(터치는 누르면) 그해 말풍선 */}
             <div className="pp-grid10" aria-label={`인생 지도: 한 칸이 1년, ${lived}년을 살았어요. 칸을 누르면 그해 이야기가 보여요.`}
               onMouseLeave={() => setMapTip(null)}>
               {Array.from({ length: mapYears }, (_, i) => {
@@ -1039,7 +1039,7 @@ function PlayPage() {
               })}
             </div>
             <div className="pp-gridkey">
-              <span><i className="lv1" /><i className="lv2" /><i className="lv3" /> 색이 선명할수록 행복했던 해</span>
+              <span><i className="lv1" /><i className="lv2" /><i className="lv3" /> 진한 칸일수록 행복한 해</span>
               <span><i className="le" /> 기대수명 {le.toFixed(1)}세</span>
             </div>
             {/* 말풍선은 body 에 붙임: 유리 카드(backdrop-filter)가 position: fixed 의 기준이 되어
@@ -1157,7 +1157,7 @@ function PlayPage() {
           waitIdle={waitIdle} onDone={onCostumeDone} onClose={closeCostume} />
       )}
 
-      {/* 잠시 멈춤 (원작 reflect) */}
+      {/* 잠시 멈춤 */}
       {showReflect && (
         <ReflectModal key={reflectKey} life={life} aliveNow={aliveNow} countryName={countryName}
           auto={autoChoice} speed={ff ? 16 : speed} onClose={closeReflect} />
@@ -1194,23 +1194,23 @@ function PlayPage() {
   );
 }
 
-// ───────── 잠시 멈춤 (원작 reflect) ─────────
+// ───────── 잠시 멈춤 ─────────
 //   5·15·30·50·70세에 진행을 멈추고 질문 하나 + 한 줄 쓰는 칸
 //   [적어 두고 계속 살기] 적은 글은 인생 기록에 따옴표로 남음 / [마음속에 담고 계속 살기]
-//   자동 결정이 켜져 있으면 9초 뒤 계속 (글 칸을 누르면 다 적을 때까지 기다림, 원작과 같음)
+//   자동 결정이 켜져 있으면 9초 뒤 계속 (글 칸을 누르면 다 적을 때까지 기다림)
 //   [다음부터 이 창 띄우지 않기] → 이 브라우저에서 끔 (localStorage reflectOff)
 const REFLECT_AGES = [5, 15, 30, 50, 70];
 const REFLECT_Q = {
-  5: [[() => '당신의 다섯 살은 어땠나요? 그때 당연하게 누렸던 것 하나를 떠올려 보세요.', (poor) => (poor ? '아플 때 데려가 주던 병원' : '매일 저녁 차려지던 밥상')],
-  [(n) => `다섯 살 ${n}에게 지금 가장 필요한 것은 무엇일까요?`, (poor) => (poor ? '배불리 먹는 저녁' : '잠들기 전 읽어 주는 그림책')]],
-  15: [[() => '열다섯 살의 당신에게 학교는 어떤 곳이었나요?', () => '친구들을 만나러 가던 곳'],
-  [(n) => `${iga(n)} 꿈꿀 수 있는 미래와, 열다섯의 당신이 꿈꾸던 미래는 얼마나 달랐을까요?`, () => '꿈꾸는 마음은 비슷했을 것 같다']],
-  30: [[(n) => `${n}의 삶과 당신의 삶은 무엇이 같고, 무엇이 다른가요?`, () => '일에 지친 건 같고, 사는 곳은 다르다'],
-  [(n) => `${iga(n)} 오늘 가장 고마워할 일은 무엇일까요?`, () => '가족이 건강하다는 것']],
-  50: [[(n) => `${iga(n)} 당신의 이웃이었다면, 어떤 이야기를 나누고 싶나요?`, () => '자식 키우는 이야기'],
-  [() => '살면서 당신을 붙잡아 준 사람은 누구였나요?', () => '힘들 때 전화해 준 친구']],
-  70: [[(n) => `한 번뿐인 삶에서, ${iga(n)} 가장 소중히 여긴 것은 무엇이었을까요?`, () => '가족과 함께한 저녁'],
-  [() => '당신은 어떤 사람으로 기억되고 싶나요?', () => '곁에 있으면 편했던 사람']],
+  5: [[() => '다섯 살 무렵 당신이 제일 좋아하던 놀이는 무엇이었나요?', (poor) => (poor ? '골목에서 하던 땅따먹기' : '이불로 지은 비밀 기지')],
+  [(n) => `다섯 살 ${n}에게 누군가 꼭 해 주었으면 하는 말이 있다면?`, (poor) => (poor ? '오늘도 배불리 먹었니' : '너는 뭐든 될 수 있어')]],
+  15: [[() => '열다섯 무렵, 당신의 마음을 가장 들뜨게 한 것은 무엇이었나요?', () => '방과 후 친구들과 떠들던 시간'],
+  [(n) => `열다섯 살 ${n}에게 한마디 건넬 수 있다면 무슨 말을 할까요?`, () => '너무 서두르지 않아도 괜찮아']],
+  30: [[(n) => `서른 즈음의 ${n}, 무엇을 위해 하루하루를 버티고 있을까요?`, () => '식구들의 웃는 얼굴'],
+  [() => '서른의 당신이 가장 아끼던 하루의 한때는 언제였나요?', () => '퇴근길에 혼자 걷던 길']],
+  50: [[(n) => `쉰 살이 된 ${n}, 다시 고를 수 있다면 무엇을 바꾸고 싶을까요?`, () => '조금 더 쉬어 가기'],
+  [() => '지금까지 받은 도움 가운데 가장 오래 남은 것은 무엇인가요?', () => '어려울 때 얻어먹은 밥 한 끼']],
+  70: [[(n) => `일흔 살 ${n}에게 가장 자랑스러운 것은 무엇일까요?`, () => '끝까지 곁에 있어 준 사람들'],
+  [() => '먼 훗날 누군가 당신을 떠올린다면, 어떤 장면이면 좋겠어요?', () => '함께 웃던 저녁 식탁']],
 };
 
 // 목적격 조사 (받침 있으면 '을', 없으면 '를')
@@ -1226,18 +1226,18 @@ function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
   const qs = REFLECT_Q[age] || REFLECT_Q[30];
   const [q, ex] = qs[life.lifeId % qs.length];
   const poor = life.wealthClass <= 2;
-  // 거울 문장 (원작 reflectMirror): 5세 다섯 살 생일 · 15세 학교 · 30세 소득 · 50·70세 또래 생존
+  // 같은 나라 또래와 견주는 한 줄: 5세 다섯 살 고비 · 15세 학교 · 30세 소득 · 50·70세 또래 생존
   const mirror = [];
   const pct = (v) => `${v < 1 ? v.toFixed(1) : Math.round(v)}%`;
-  if (age === 5 && life.u5Mortality != null) mirror.push(`${countryName}에서는 아이 ${(life.u5Mortality / 10).toFixed(1)}%가 다섯 살 생일을 맞이하지 못합니다. 이 아이는 맞이했습니다.`);
-  else if (age === 5 && aliveNow != null) mirror.push(`같은 해 ${countryName}에서 태어난 아이 중 ${pct((1 - aliveNow) * 100)}가 다섯 살 생일을 맞이하지 못했습니다. 이 아이는 맞이했습니다.`);
+  if (age === 5 && life.u5Mortality != null) mirror.push(`${countryName}에서는 아이 ${(life.u5Mortality / 10).toFixed(1)}%가 다섯 살이 되기 전에 세상을 떠납니다. 이 아이는 그 고비를 넘겼습니다.`);
+  else if (age === 5 && aliveNow != null) mirror.push(`같은 해 ${countryName}에서 태어난 아이 가운데 ${pct((1 - aliveNow) * 100)}는 다섯 살이 되기 전에 떠났습니다. 이 아이는 그 고비를 넘겼습니다.`);
   if (age === 15) {
-    mirror.push(life.schoolStatus === 'ENROLLED' ? '이 아이는 지금 학교에 다닙니다.'
-      : life.marriedYn === 'Y' ? '이 아이는 이미 결혼했습니다.'
-        : life.jobStatus === 'EMPLOYED' ? '이 아이는 학교 대신 일을 하고 있습니다.'
-          : '이 아이는 학교에 다니지 않고 가족과 집에서 지냅니다.');
+    mirror.push(life.schoolStatus === 'ENROLLED' ? '열다섯, 하루의 대부분을 교실에서 보내는 나이입니다.'
+      : life.marriedYn === 'Y' ? '열다섯, 벌써 한 집안을 꾸린 몸입니다.'
+        : life.jobStatus === 'EMPLOYED' ? '열다섯, 책가방 대신 일감을 들고 집을 나섭니다.'
+          : '열다섯, 학교 밖에서 집안일을 거들며 지냅니다.');
   }
-  if (age === 30) mirror.push(life.income > 0 ? `이 사람의 한 해 소득은 ${countryName} 사람들 가운데 ${rankStr(life.incomeRankCountry)}에 듭니다.` : '이 사람은 지금 소득이 없습니다.');
+  if (age === 30) mirror.push(life.income > 0 ? `서른, 한 해 벌이는 ${countryName} 사람들 가운데 ${rankStr(life.incomeRankCountry)}입니다.` : '서른, 지금은 들어오는 벌이가 없습니다.');
   if (age === 50 && aliveNow != null) mirror.push(`같은 해 ${countryName}에서 태어난 사람 중 ${pct(aliveNow * 100)}가 쉰 살을 맞습니다.`);
   if (age === 70 && aliveNow != null) mirror.push(`같은 해 ${countryName}에서 태어난 사람 중 ${pct(aliveNow * 100)}만 일흔을 맞습니다.`);
   const sec = speed >= 16 ? 4.5 : 9;
@@ -1259,7 +1259,7 @@ function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
             onFocus={() => setHold(true)} onChange={(e) => { setText(e.target.value); setHold(true); }} />
           <div className="dec-ch">
             <button type="button" className="dec-opt" onClick={() => onClose(text)}>
-              <span className="dec-k">1</span><b>적어 두고 계속 살기</b><small>적은 글은 이 삶의 기록에 남아요</small>
+              <span className="dec-k">1</span><b>적어 두고 계속 살기</b><small>적어 둔 한 줄은 인생 기록에 남아요</small>
             </button>
             <button type="button" className="dec-opt" onClick={() => onClose('')}>
               <span className="dec-k">2</span><b>마음속에 담고 계속 살기</b>
@@ -1268,7 +1268,7 @@ function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
           {auto && !hold && (
             <>
               <div className="dec-autobar" aria-hidden="true"><i style={{ animationDuration: `${sec}s` }} /></div>
-              <p className="dec-hint">잠시 후 계속 살아갑니다. 글 칸을 누르면 다 적을 때까지 기다려요.</p>
+              <p className="dec-hint">조금 뒤 삶이 다시 흘러가요. 글 칸을 누르면 다 쓸 때까지 멈춰 있어요.</p>
             </>
           )}
           <div className="dec-foot">
@@ -1322,7 +1322,7 @@ function TraitRows({ data, age }) {
   );
 }
 
-// 인생 지도 말풍선 (원작과 같은 내용): 나이·연도 / 행복·건강·순자산(15세부터) / 그해 돈 내역 3개 / 그해 이야기 두 줄
+// 인생 지도 말풍선: 나이·연도 / 행복·건강·순자산(15세부터) / 그해 돈 내역 3개 / 그해 이야기 두 줄
 const TIP_RANK = ['death', 'alert', 'bad', 'ms', 'loss', 'big', 'gain', 'hist', 'woe', 'ms2', 'dec', 'warm', 'daily'];
 function MapTipText({ age, life, y, feed, le }) {
   const year = life.birthYear + age;
@@ -1330,7 +1330,7 @@ function MapTipText({ age, life, y, feed, le }) {
     return <><b>{age}세 ({year}년)</b>{age === Math.floor(le) ? ' · 기대수명' : ''}</>;
   }
   const k = life.krwPerUsd;
-  // 그해 이야기 두 줄 (원작은 큰 일 한 줄 → 우리는 기록 색 순서로 중요한 것 2개, 없으면 일상 한 줄이라도)
+  // 그해 이야기 두 줄 (기록 색 순서로 중요한 것 2개, 없으면 일상 한 줄이라도)
   //   11/23 동현님: 말풍선에 상태 지수만 나와 허전함
   const rank = (e) => TIP_RANK.indexOf(feedKind(e));
   const story = feed
@@ -1350,7 +1350,7 @@ function MapTipText({ age, life, y, feed, le }) {
   );
 }
 
-// 나라 패널 줄 (원작 countryRows 중 우리 DB에 있는 값만, 값이 없는 줄은 뺌)
+// 나라 패널 줄 (우리 DB에 있는 값만, 값이 없는 줄은 뺌)
 function countryRows(c) {
   if (!c) return [];
   const rows = [
@@ -1376,7 +1376,7 @@ function countryRows(c) {
   return rows.filter((r) => r[1] != null);
 }
 
-// 살림 (원작 살림 패널): 순자산 · 소득(한국 체감, 국제 비교 $(구매력 기준), 월) · 배우자 소득 · 소득 위치 · 지난 1년 순자산 내역 · 재산 합계 · 내 물건 · 주로 다니는 곳
+// 살림: 순자산 · 소득(한국 체감, 국제 비교 $(구매력 기준), 월) · 배우자 소득 · 소득 위치 · 지난 1년 순자산 내역 · 재산 합계 · 내 물건 · 주로 다니는 곳
 function MoneyPanel({ life, year, countryName }) {
   const k = life.krwPerUsd;
   const kid = life.currentAge < 18;
@@ -1452,7 +1452,7 @@ function WorthBox({ life, k }) {
   );
 }
 
-// 가족과 삶 (원작 famRows: 역할 | 이름 · 나이 · 덧붙임 <small>· 사이</small> <small>직업</small>)
+// 가족과 삶 (역할 | 이름 · 나이 · 덧붙임 <small>· 사이</small> <small>직업</small>)
 //   어머니·아버지·형제자매·배우자·아들·딸·친구·손주 + 내 물건 · 사는 곳 · 지금 시기
 // 취미 이름 (EngineChoice.HOBBIES 와 같은 코드) · 병역 종류
 const HOBBY_NAME = {
@@ -1596,7 +1596,7 @@ function Portrait({ gender, age, costume }) {
   );
 }
 
-// 생존 곡선 그림 (원작 '생존 곡선' 패널)
+// 생존 곡선 그림
 function SurvivalChart({ curve, age, ended }) {
   const W = 300;
   const H = 150;

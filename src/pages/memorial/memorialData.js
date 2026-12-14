@@ -51,9 +51,9 @@ function iga(word) {
 // 자녀·손주 수 말 (1 → 한 명, 그 밖 → N명)
 const count = (n) => (n === 1 ? "한 명" : `${n}명`);
 
-// 마지막 순간 탭 장례 문장 (원작처럼 누가 배웅했는지)
+// 마지막 순간 탭 장례 문장 (누가 곁에서 작별했는지)
 // family = 엔딩 영상 재료의 가족 줄 (film.film.life.family, 떠난 나이 기준)
-// 예: "배우자 William, 자녀 한 명, 손주 4명, 형제자매들, 오랜 친구들이 마지막 길을 배웅했습니다."
+// 예: "배우자 William, 자녀 한 명, 손주 4명, 형제자매들, 오랜 친구들이 마지막 인사를 건넸습니다."
 export function funeralText(family) {
   const rows = family ?? [];
   const find = (role) => rows.find((r) => r.role === role);
@@ -90,10 +90,10 @@ export function funeralText(family) {
     else who.push(fr.info.includes(",") ? "오랜 친구들" : "오랜 친구 한 명");
   }
 
-  if (who.length === 0) return { title: "쓸쓸한 장례였습니다.", people: "마지막 길을 배웅한 사람은 없었습니다." };
+  if (who.length === 0) return { title: "조용히 치른 장례였습니다.", people: "곁에서 작별을 고한 사람이 없었습니다." };
   const last = who[who.length - 1];
   return {
-    title: "가족과 친구들이 모여 장례를 치렀습니다.",
-    people: `${who.join(", ")}${iga(last)} 마지막 길을 배웅했습니다.`,
+    title: "가족과 친구들이 한자리에 모여 작별했습니다.",
+    people: `${who.join(", ")}${iga(last)} 마지막 인사를 건넸습니다.`,
   };
 }

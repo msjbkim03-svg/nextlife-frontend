@@ -1,4 +1,4 @@
-// C06-3 돈 쓰기 · 투자 창 (원작 '돈 쓰기 · 투자') - 살림 패널의 단추로 열어요
+// C06-3 돈 쓰기 · 투자 창 - 살림 패널의 단추로 열어요
 //   GET  /api/engine/shop    목록 (물건 사기 · 돈 쓰기 · 여유 자금 굴리기)
 //   POST /api/engine/shop    { itemId, atAge }      사기·하기 → 돈·능력치·기록 문장
 //   POST /api/engine/invest  { investType, atAge }  여유 자금 굴리기 방식 바꾸기
@@ -115,7 +115,7 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
           {data?.houseValue > 0 && (
             <p className="shop-sub">내 집 시세 <b>{won(data.houseValue, k)}</b> · 주식처럼 해마다 그 나라 집값 흐름만큼 오르내려요 (평균 +2%, 한 해 ±6% 안팎, 위기 땐 크게 떨어져요)</p>
           )}
-          <p className="shop-sub">한국 물가로 환산한 금액이에요. 쓰는 만큼 행복·관계·건강·지식이 바뀌어요. 고르는 동안 시간은 멈춰 있어요.</p>
+          <p className="shop-sub">금액은 한국 물가 기준이에요. 돈을 쓰면 행복·관계·건강·지식이 함께 움직여요. 이 창이 열려 있는 동안은 시간이 흐르지 않아요.</p>
           {msg && <p className="shop-msg" role="status">{msg}</p>}
 
           {data && (
