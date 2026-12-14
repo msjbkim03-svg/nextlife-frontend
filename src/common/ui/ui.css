@@ -842,6 +842,8 @@ html { scrollbar-gutter: stable; }
 .site-foot-links a:hover, .site-foot-links button:hover { color: var(--primary); text-decoration: underline; }
 .site-foot-src { font-size: 13px; line-height: 1.6; color: var(--ink-light); word-break: keep-all; }
 .site-foot-copy { font-family: var(--font-mono); }
+/* 12/14: 약관·처리방침 링크, 기획 참고 링크 */
+.site-foot-legal a, .site-foot-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 760px) {
   .site-foot-band { padding: 14px 18px 14px 16px; }
   .site-foot-body { grid-template-columns: 1fr; gap: var(--sp-4); padding: 20px 18px 22px; }
