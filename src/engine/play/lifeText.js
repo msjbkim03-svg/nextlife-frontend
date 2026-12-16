@@ -26,7 +26,7 @@ export const won = (usd, k, sign = false) => {
 
 // 달러 → 구매력 달러 ("$8,200"), 화면에는 '국제 비교 $8,200' 으로 씀
 //   PPP(구매력 평가) 달러: 나라마다 다른 물가를 맞춰서 나라끼리 견줄 수 있게 한 달러 (세계은행이 쓰는 국제 비교 단위)
-export const PPP_TIP = '구매력 기준 달러예요. 나라마다 물가가 달라서, 같은 물건을 살 수 있는 돈으로 맞춰 나라끼리 견줘요. 한국 체감 원은 이 값 × 720원이에요.';
+export const PPP_TIP = '구매력 기준 달러예요. 나라마다 다른 물가를 맞춰 비교할 수 있게 환산한 단위이며, 화면의 원화는 이 값에 720원을 곱해 보여 줘요.';
 export const ppp = (usd, k) => {
   if (usd == null) return '—';
   const p = Math.round((usd * (k || KRW)) / KRW);
@@ -196,7 +196,21 @@ export const commute = (life, year) => {
   return urban ? '동네와 시장 · 걸어서' : '마을 안 · 걸어서';
 };
 
-// 조사 '(으)로': 마지막 글자 받침이 없거나 ㄹ 받침이면 '로', 그 밖의 받침이면 '으로' (한글이 아니면 '로')
+// 조사 은/는 · 을/를 · 이/가 · (으)로 (받침에 맞춰 자동 붙임)
+export const eun = (word) => {
+  const w = String(word ?? '').replace(/[\s'"’)]+$/, '');
+  const c = w.charCodeAt(w.length - 1);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return (word ?? '') + '은(는)';
+  return word + ((c - 0xac00) % 28 ? '은' : '는');
+};
+
+export const eul = (word) => {
+  const w = String(word ?? '').replace(/[\s'"’)]+$/, '');
+  const c = w.charCodeAt(w.length - 1);
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return (word ?? '') + '을(를)';
+  return word + ((c - 0xac00) % 28 ? '을' : '를');
+};
+
 // 이/가 조사 (받침 있으면 '이')
 export const iga = (word) => {
   const w = String(word ?? '');

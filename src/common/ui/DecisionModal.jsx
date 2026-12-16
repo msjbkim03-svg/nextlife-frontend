@@ -60,8 +60,8 @@ function DecisionModal({ open, label = '중대 결정', meta, title, text, fact,
             <>
               <div className="dec-autobar" aria-hidden="true"><i style={{ animationDuration: `${auto.sec}s` }} /></div>
               <div className="dec-autonote">
-                <span>잠시 후 {ro('‘' + (options.find((o) => o.key === auto.key)?.title || '') + '’')} 넘어가요 · 카드를 누르면 멈춰요</span>
-                {auto.onOff && <button type="button" className="dec-fate-b sm" onClick={auto.onOff}>자동 환승 끄기</button>}
+                <span>잠시 뒤 {ro('‘' + (options.find((o) => o.key === auto.key)?.title || '') + '’')} 진행해요 · 빈 곳을 누르면 직접 고를 수 있어요</span>
+                {auto.onOff && <button type="button" className="dec-fate-b sm" onClick={auto.onOff}>알아서 고르기 끄기</button>}
               </div>
             </>
           )}

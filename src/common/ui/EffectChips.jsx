@@ -4,10 +4,10 @@
 import './ui.css';
 
 const ITEMS = [
-  ['effHealth', '건강', 'var(--stat-health)'],
-  ['effHappiness', '행복', 'var(--stat-happiness)'],
-  ['effKnowledge', '지식', 'var(--stat-knowledge)'],
-  ['effRelation', '관계', 'var(--stat-relation)'],
+  ['effHealth', '체력', 'var(--stat-health)'],
+  ['effHappiness', '기분', 'var(--stat-happiness)'],
+  ['effKnowledge', '역량', 'var(--stat-knowledge)'],
+  ['effRelation', '인연', 'var(--stat-relation)'],
 ];
 
 function EffectChips({ effect }) {
