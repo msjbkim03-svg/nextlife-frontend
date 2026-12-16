@@ -150,7 +150,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
   const locked = busy || !!fate;
   let hint = '누르면 바로 결정되고, 되돌릴 수 없어요. 숫자 키로도 고를 수 있어요.';
   if (fate) hint = '자동으로 골랐어요. 곧 결정돼요.';
-  else if (auto && stopped) hint = '이번 선택은 자동 결정을 멈췄어요. 직접 골라 주세요.';
+  else if (auto && stopped) hint = '이번 선택은 자동 환승을 멈췄어요. 직접 골라 주세요.';
 
   // 이름 짓기 단계: 고른 동물에게 이름을 지어 주고 결정
   if (naming != null) {
@@ -225,7 +225,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
           {onAutoChange && (
             <label className="dec-fate-auto">
               <input type="checkbox" checked={auto} onChange={(e) => onAutoChange(e.target.checked)} />
-              앞으로 나오는 선택도 자동으로
+              다음 환승역부터 자동 환승
             </label>
           )}
         </div>
