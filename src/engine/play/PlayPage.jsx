@@ -1,22 +1,10 @@
-// C03 인생 진행 화면 (주소: /play)
-//   위: 진행 막대 (나이 · 연도 · 한 해 진행 막대 · 멈춤 · 배속 1~16× · 다음 결정까지 · 음악 · 나가기)
-//   왼쪽: 신원 기록(여권 카드) · 상태(능력치) · 살림 (한국 체감 원, 소득 위치, 지난 1년 순자산 내역, 내 물건, 주로 다니는 곳)
-//         + '돈 쓰기 · 투자' 단추 (C06-3 ShopSheet: 물건 사기 · 여행·용돈 같은 돈 쓰기 · 여유 자금 굴리기, 여는 동안 시간 멈춤)
-//   가운데: 마을(게임 화면) · 올해의 초점(칩, 진행을 멈추지 않음) · 인생 기록
-//   오른쪽: 가족과 삶 · 같은 1초에 태어난 사람들 · 인생 지도 · 생존 곡선 · 나라
-// - 시간 흐름: 1배속에서 한 해 = 3600 ÷ 기대수명 초 (12~120초, 기대수명까지 약 1시간)
-//   배속 1·2·4·8·12·16×, '다음 결정까지'는 결정 창이 뜰 때까지 빠르게 감기
-// - 한 해 막대가 30%쯤 찼을 때 서버에 그해를 요청(POST /api/engine/next)하고 (빠른 배속은 더 일찍),
-//   그해 일어난 일을 남은 막대 동안 고르게 하나씩 보여 준 뒤, 막대가 다 차면 나이가 올라가요
-//   → 그 전에 바꾼 '올해의 초점'은 그해 계산에 바로 들어가고, 그 뒤에 바꾸면 다음 해부터
-// - 인생 지도 칸에 마우스를 올리거나 누르면 그해 행복·건강·순자산·큰 일 (GET /api/engine/years)
-// - 나라 패널은 그해와 가장 가까운 연대의 나라·권역 통계 (GET /api/engine/country)
-// - 출생 화면에서 state.life 로 들어오거나, 새로고침·이어하기면 GET /api/engine/current 로 불러옴
-// - 큰 결정(선택 이벤트 C09, 이민 목적지 C10, 직업 제안 C06)만 창으로 띄우고 진행을 멈춤
-//   선택 이벤트는 '자동으로 선택하기'로 무작위 결정, '앞으로도 맡기기'를 켜면 알아서 골라요 (localStorage autoChoice)
-// - 죽으면(status ENDED) 잠깐 보여 주고 /result/:lifeId 로 이동 (C18)
-import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+// C03 인생 진행 화면 (주소: /play) — 넓은 화면 우선 3열 (12/16 동현님)
+//   맨 위: 진행 툴바 (재생·속도·선택지까지·알아서 고르기 · 음악·삶 정리·나가기 · 1년 진행 막대)
+//   본문 3열: 왼쪽 신원 기록(여권 카드 + 타고난 특성) · 살림 통장 | 가운데 마을(+ 비회원 안내 · 올해의 생활 리듬) · 올해 소식 · 컨디션 · 나의 목표 · 내 곁의 가족 | 오른쪽 살아온 이야기
+//   아래 '삶의 기록': 같은 시대를 사는 사람들 · 나라·시대 · 일기장 한 줄 (일기장은 누르면 그 칸에서 펼쳐짐)
+// - 엔진 흐름 동일: 한 해 = 3600 ÷ 기대수명 초 (12~120초), 막대 30% 즈음 POST /api/engine/next,
+//   그해 일은 남은 막대 동안 하나씩, 막대가 다 차면 나이가 올라감 / 결정 창(C09·C10·C06)이 뜨면 멈춤 / ENDED면 /result/:lifeId
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import client from '../../api/api';
 import { Client } from '@stomp/stompjs';
@@ -31,53 +19,56 @@ import { SPOONS } from '../../common/ui/spoon.js';
 import ChatVillage from '../../pages/chat/ChatVillage';
 import Figure from '../village/Figure';
 import { lookOf } from '../village/costumeData';
+import { familyLook } from '../village/familyLook';
+import Pet from '../village/Pet';
 import { placeOf, THEMES, COUNTRIES, houseOf, vehicleOf, homeFamily, petOf } from '../village/villageData';
 import { survivalCurve } from './lifeCurve';
 import useBgm from './useBgm';
 import ShopSheet from './ShopSheet';
 import CostumeSheet from '../../pages/costume/CostumeSheet';
-import { won, ppp, PPP_TIP, rankStr, splitMoney, feedKind, belongings, commute, traitLine, ro, ownNames, countryWithHist } from './lifeText';
+import { won, ppp, PPP_TIP, rankStr, splitMoney, feedKind, belongings, commute, traitLine, ro, eul, countryWithHist } from './lifeText';
 import { TRAIT_VIEW } from '../../utils/traits';
 import { formatErrorMsg } from '../../utils/bannedMsg';
 import './play.css';
 
 // ───────── 시간 ─────────
 const PACE_MIN = 60;                         // 기대수명까지 약 60분
-const SPEEDS = [1, 2, 4, 8, 12, 16];         // 배속
-const FF_SEC = 0.6;                          // '다음 결정까지' 감을 때 한 해 길이 (초)
+// 진행 속도: 느리게 1× · 보통 4× · 빠르게 16×
+const RUNS = [[1, '느리게'], [4, '보통'], [16, '빠르게']];
+const runOf = (s) => (s >= 10 ? 16 : s >= 3 ? 4 : 1);
+const FF_SEC = 0.6;                          // 선택지까지 건너뛸 때 한 해 길이 (초)
 const yearSecOf = (le) => Math.min(120, Math.max(12, (PACE_MIN * 60) / Math.max(le || 70, 60)));
-// 그해 요청 시점 (막대 비율): 한 해의 앞 30% 안에서 요청하고, 그해 일은 남은 70% 막대에 고르게 나눠 보여 줌
-//   (예전 3/4 시점엔 기록이 막대 끝에 몰려 나왔음) · 빠른 배속은 남은 막대가 4초는 되게 더 일찍, 빨리 감기는 바로
-//   그 전에 고른 초점은 올해 계산에 들어가고, 그 뒤에 고르면 다음 해부터 (기록 문구에 '다음 해'로 표시)
 const fetchAtOf = (ys) => Math.min(0.3, Math.max(0, 1 - 4 / ys));
-// '1년 ≈ n초' 표시 (10초 미만은 소수 한 자리)
 const secText = (v) => (v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toFixed(1));
 const RESULT_DELAY = 3500;                   // 죽은 뒤 엔딩 크레딧(/result, C22)까지
-const MAX_FEED = 1200;                       // 화면에 남겨 둘 기록 줄 수 (인생 지도 말풍선이 옛 해 이야기도 찾게, 100년 × 한 해 5~8줄)
-// C11 비동기: AI 문장 알림을 받을 STOMP 주소 (API 주소의 http → ws, 로컬은 .env.development.local 의 VITE_API_URL)
+const MAX_FEED = 1200;
+// 올해 소식 칸: 기록 종류 → 색 묶음 · 이름표
+const NOW_TONE = { alert: 'alert', bad: 'bad', woe: 'bad', loss: 'bad', gain: 'good', warm: 'good', ms: 'ms', ms2: 'ms', big: 'ms', hist: 'hist' };
+const NOW_TAG = { alert: '큰 사건', bad: '힘든 일', good: '좋은 일', ms: '삶의 마디', hist: '세상 소식', plain: '올해 소식' };
+// C11 비동기 (윤아 12/16): AI 문장 알림을 받을 STOMP 주소 (API 주소의 http → ws, 로컬은 .env.development.local 의 VITE_API_URL)
 const WS_URL = (import.meta.env.VITE_API_URL || 'https://dev1.nextlife.now').replace(/^http/, 'ws') + '/ws';
 
-// 집중 코드 → 화면 문구 (EngineService.applyFocus·knowEff 기준)
+// 올해의 생활 리듬 (엔진 FOCUS 코드 매핑, 화면 이름은 환승인생 자체 표현)
 const FOCUS = {
-  STUDY: { label: '공부', desc: '지식↑ 행복↓' },
-  PLAY: { label: '친구·놀이', desc: '관계↑ 행복↑' },
-  HOUSE: { label: '집안 돕기', desc: '관계↑' },
-  SPORT: { label: '운동', desc: '건강↑ 행복↑' },
-  HOBBY: { label: '취미', desc: '행복↑' },
-  PARTTIME: { label: '아르바이트', desc: '돈↑' },
-  JOB_PREP: { label: '취업 준비', desc: '좋은 일자리↑' },
-  WORK: { label: '일에 몰두', desc: '소득↑ 건강↓' },
-  BALANCE: { label: '균형', desc: '고르게' },
-  FAMILY: { label: '가족·친구', desc: '관계↑ 행복↑' },
-  HEALTH: { label: '건강 관리', desc: '건강↑' },
-  SELF_DEV: { label: '자기계발', desc: '지식↑' },
-  REST: { label: '쉬기', desc: '행복↑' },
-  BRAIN: { label: '두뇌 활동', desc: '지식 유지' },
-  LOVE: { label: '연애·만남', desc: '인연↑ 행복↑' },
-  FAITH: { label: '종교·봉사', desc: '관계↑ 행복↑' },
+  STUDY: { label: '학업 집중', desc: '역량↑ 기분↓' },
+  PLAY: { label: '어울려 놀기', desc: '인연↑ 기분↑' },
+  HOUSE: { label: '집안일 거들기', desc: '인연↑' },
+  SPORT: { label: '땀 흘리기', desc: '체력↑ 기분↑' },
+  HOBBY: { label: '좋아하는 일', desc: '기분↑' },
+  PARTTIME: { label: '용돈 벌기', desc: '수입↑' },
+  JOB_PREP: { label: '이직·취업 준비', desc: '좋은 일자리↑' },
+  WORK: { label: '일터에 올인', desc: '수입↑ 체력↓' },
+  BALANCE: { label: '일과 쉼 반반', desc: '고르게' },
+  FAMILY: { label: '곁에 머물기', desc: '인연↑ 기분↑' },
+  HEALTH: { label: '몸 챙기기', desc: '체력↑' },
+  SELF_DEV: { label: '실력 키우기', desc: '역량↑' },
+  REST: { label: '숨 고르기', desc: '기분↑' },
+  BRAIN: { label: '머리 쓰기', desc: '역량 유지' },
+  LOVE: { label: '인연 찾기', desc: '인연↑ 기분↑' },
+  FAITH: { label: '나눔·마음 수양', desc: '인연↑ 기분↑' },
 };
-// 학생 15세부터 '취업 준비'는 '진로 준비'로 보여 줌
-const focusLabel = (f, life) => (f === 'JOB_PREP' && life.stageCode === 'STUDENT' ? '진로 준비' : FOCUS[f]?.label || f);
+// 학생 15세부터는 '앞길 준비'로 표시
+const focusLabel = (f, life) => (f === 'JOB_PREP' && life.stageCode === 'STUDENT' ? '앞길 준비' : FOCUS[f]?.label || f);
 
 // 나이대별 고를 수 있는 집중 (EngineService.focusOptions 와 같은 규칙, 서버가 focusOptions 를 주면 그걸 씀)
 const focusList = (life) => {
@@ -107,11 +98,12 @@ const EDU = { NONE: '학력 없음', ELEM: '초졸', MIDDLE: '중졸', HIGH: '�
 const EDU_REQ = { NONE: '학력 무관', ELEM: '초졸 이상', MIDDLE: '중졸 이상', HIGH: '고졸 이상', UNI: '대졸 이상', GRAD: '대학원졸 이상' };
 const INDUSTRY = { AGRI: '농림어업', INDUSTRY: '제조·건설', SERVICE: '서비스' };
 
+// 컨디션 링 4지표: [엔진 키, 이름, 색, 짧은 설명]
 const STATS = [
-  ['health', '건강', 'var(--stat-health)', '몸 상태. 낮으면 병에 걸리거나 일찍 세상을 떠날 확률이 올라가요.'],
-  ['happiness', '행복', 'var(--stat-happiness)', '삶의 만족. 나라의 행복 수준에서 출발해 가족·일·건강에 따라 오르내려요.'],
-  ['knowledge', '지식', 'var(--stat-knowledge)', '같은 나이 또래 가운데 위치. 진학과 좋은 일자리에 영향을 줘요.'],
-  ['relation', '관계', 'var(--stat-relation)', '가족·친구와의 사이. 결혼과 행복에 영향을 줘요.'],
+  ['health', '체력', 'var(--stat-health)', '몸 기운 · 낮으면 아플 가능성이 커져요'],
+  ['happiness', '기분', 'var(--stat-happiness)', '마음 상태 · 일과 가족에 따라 움직여요'],
+  ['knowledge', '역량', 'var(--stat-knowledge)', '배움과 실력 · 진학과 일자리에 보탬이 돼요'],
+  ['relation', '인연', 'var(--stat-relation)', '사람 사이 · 만남과 결혼으로 이어져요'],
 ];
 
 // 돈 표시 ($, 큰 수는 천 단위 쉼표)
@@ -189,8 +181,8 @@ const decLabel = (l, url, body) => {
 const yearEndLines = (d, age) => {
   const out = [];
   if (age >= 18 && d.moneyDelta) {
-    // 누르면 그해 돈 내역
-    out.push({ age, kind: 'ledger', text: `지난 1년 순자산 ${won(d.moneyDelta, d.krwPerUsd, true)} (한국 체감)`, flow: d.moneyFlow || [], krw: d.krwPerUsd });
+    // 누르면 그해 자산 내역
+    out.push({ age, kind: 'ledger', text: `지난 1년 자산 ${won(d.moneyDelta, d.krwPerUsd, true)}`, flow: d.moneyFlow || [], krw: d.krwPerUsd });
   }
   if (d.status === 'ENDED') {
     out.push({ age, kind: 'death', text: `${d.deathAge ?? age}세, ${d.deathCause ? ro(d.deathCause) + ' ' : ''}세상을 떠났다.` });
@@ -209,7 +201,7 @@ function PlayPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');           // 잠깐 보여 주는 안내 (409 등)
   const [paused, setPaused] = useState(false);
-  const [speed, setSpeed] = useState(() => Number(localStorage.getItem('playSpeed')) || 1);
+  const [speed, setSpeed] = useState(() => runOf(Number(localStorage.getItem('playSpeed')) || 1));
   const [ff, setFf] = useState(false);                // 다음 결정까지 빨리 감기
   const [openLedger, setOpenLedger] = useState(null);  // 펼친 '지난 1년 순자산' 줄 (돈 내역)
   const [busy, setBusy] = useState(false);            // 결정 요청 중
@@ -219,8 +211,7 @@ function PlayPage() {
   const [reflectDone, setReflectDone] = useState(() => { try { return JSON.parse(localStorage.getItem('reflectDone') || '[]'); } catch { return []; } });
   const [destPick, setDestPick] = useState(null);     // 이민 목적지: 한 번 누르면 표시, 한 번 더 누르면 결정
   const [hidden, setHidden] = useState(typeof document !== 'undefined' && document.hidden);
-  const [years, setYears] = useState({});             // 인생 지도: 나이 → { h 행복, hl 건강, nw 순자산, flow 그해 돈 내역 }
-  const [mapTip, setMapTip] = useState(null);         // 인생 지도 말풍선 { age, x, y }
+  const [years, setYears] = useState({});             // 연대별 발자취용 해 기록 { h, hl, nw, flow }
   const [traits, setTraits] = useState(null);         // 특성 칸 { traits: [{ traitId, level, effect }], temper }
   const [ctyView, setCtyView] = useState('born');     // 나라 패널: born 태어난 나라 (기본, 11/25 동현님: 이민 가도 출생 나라 기준) / cur 사는 나라
   const [ctyEra, setCtyEra] = useState('cur');        // 나라 패널 시대: cur 현재 나이 연대 (기본, 11/27 동현님) / born 출생 시대(태어난 해 연대)
@@ -249,11 +240,10 @@ function PlayPage() {
   const busyRef = useRef(false);
   const lifeRef = useRef(life);
   useEffect(() => { lifeRef.current = life; }, [life]);
-  // 진행 막대는 React 다시 그리기 없이 바로 칠함 (매 프레임 부드럽게)
-  const progRef = useRef(null);
+  // 1년 진행 선은 React 다시 그리기 없이 DOM으로 바로 칠함
+  const progTopRef = useRef(null);
   const setProg = (v) => {
-    const el = progRef.current;
-    if (el) el.style.transform = `scaleX(${v})`;
+    if (progTopRef.current) progTopRef.current.style.transform = `scaleX(${v})`;
   };
 
   // ───────── 기록 ─────────
@@ -423,7 +413,7 @@ function PlayPage() {
     // 같은 해에 다시 고르면 앞서 고른 초점 기록은 줄을 그어 지움 (올해 몫·다음 해 몫 따로)
     const focusKey = `${l.currentAge}-${late ? 'next' : 'now'}`;
     setFeed((f) => f.map((x) => (x.focusKey === focusKey && !x.struck ? { ...x, struck: true } : x)));
-    pushLines([{ age: l.currentAge, kind: 'dec', focusKey, text: `${late ? '다음 해' : '올해'}의 초점을 ${ro(`'${focusLabel(focus, l)}'`)} 정했다.` }]);
+    pushLines([{ age: l.currentAge, kind: 'dec', focusKey, text: `${late ? '다음 해' : '올해'} 생활 리듬을 ${ro(`'${focusLabel(focus, l)}'`)} 잡았다.` }]);
     try {
       await client.post('/api/engine/focus', { lifeId: l.lifeId, guestToken, focus });
     } catch (err) {
@@ -679,14 +669,6 @@ function PlayPage() {
     return () => { alive = false; };
   }, [life?.lifeId, traitKey, guestToken]);
 
-  // 인생 지도 말풍선은 화면을 굴리면 닫힘
-  useEffect(() => {
-    if (!mapTip) return undefined;
-    const close = () => setMapTip(null);
-    window.addEventListener('scroll', close, { passive: true });
-    return () => window.removeEventListener('scroll', close);
-  }, [mapTip]);
-
   // 안내 문구는 3초 뒤 사라짐
   useEffect(() => {
     if (!notice) return undefined;
@@ -714,6 +696,22 @@ function PlayPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // 숫자 키 1~4: 올해의 생활 리듬 고르기 (화면에 보이는 4개, 입력칸·열린 창이 있으면 무시)
+  useEffect(() => {
+    const onDigit = (e) => {
+      if (!/^[1-4]$/.test(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = e.target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const l = lifeRef.current;
+      if (!l || l.status === 'ENDED') return;
+      const f = focusList(l).slice(0, 4)[Number(e.key) - 1];
+      if (f) { e.preventDefault(); chooseFocus(f); }
+    };
+    window.addEventListener('keydown', onDigit);
+    return () => window.removeEventListener('keydown', onDigit);
+  }, [chooseFocus]);
+
   const pickSpeed = (s) => {
     setSpeed(s);
     setFf(false);
@@ -721,8 +719,7 @@ function PlayPage() {
     try { localStorage.setItem('playSpeed', String(s)); } catch { /* 무시 */ }
   };
 
-  // 생존 곡선 (같은 해 태어난 사람 중 생존 비율)
-  //   서버가 준 값(life.survival: 그해 통계로 한 해씩 계산, 인생 기록의 '15세. … 약 n%' 줄과 같은 값)을 쓰고, 없으면 화면 근사
+  // 잠시 멈춤(ReflectModal) 5·50·70세 참고용 생존 비율 계산 (화면에 생존 곡선 그래프는 그리지 않음)
   const curve = useMemo(
     () => (life ? (life.survival?.length ? life.survival : survivalCurve(life.lifeExpectancy || 70, life.infantMortality || 30)) : null),
     [life?.survival, life?.lifeExpectancy, life?.infantMortality], // eslint-disable-line react-hooks/exhaustive-deps
@@ -747,172 +744,253 @@ function PlayPage() {
 
   const year = life.birthYear + life.currentAge;
   const countryName = life.countryName || life.currentCountry;
-  // 출생 칸은 태어난 나라 이름 + 당시 국가명(histName 은 태어난 나라·태어난 해 기준), 거주·장면 설명은 사는 나라 (11/30)
   const bornName = life.birthCountryName || (life.birthCountry === life.currentCountry ? countryName : life.birthCountry);
   const countryText = countryWithHist(bornName, life.histName);
-  const liveText = life.birthCountry === life.currentCountry ? countryText : countryName;
-  // 학교·일 없는 6~17세(YOUTH)는 13세부터 '청소년 시절'
   const stageText = (life.stageCode === 'YOUTH' && life.currentAge >= 13 ? '청소년 시절' : STAGE[life.stageCode])
     || (life.currentAge < 6 ? '아기 시절' : '');
   const town = life.isUrban === 'Y' ? '도시' : '시골';
   const focusOpts = focusList(life);
   const deathAge = life.deathAge ?? life.currentAge;
   const lived = ended ? deathAge + 1 : life.currentAge;
-  const le = life.lifeExpectancy || 70;
-  const mapYears = Math.max(90, Math.ceil(Math.max(lived + 1, le + 1) / 10) * 10);
   const region = THEMES[(COUNTRIES[life.currentCountry] || [])[1]]?.name;
   const aliveNow = curve ? curve[Math.min(curve.length - 1, life.currentAge)] : null;
   const migrated = life.birthCountry !== life.currentCountry;
+  const originN = Math.max(1, Math.min(5, Math.round(life.originClass ?? life.wealthClass ?? 3)));
+  const faceWear = (life.costume || wear) && typeof (life.costume || wear) === 'object' ? { ...(life.costume || wear), ride: null } : (life.costume || wear);
+  const aliveFamCount = (life.family || []).filter((m) => m.alive).length;
+  const latestFeed = feed[0] || null;
+  const thisYearCount = latestFeed ? feed.filter((e) => e.age === latestFeed.age).length : 0;
+  const nowTone = latestFeed ? NOW_TONE[feedKind(latestFeed)] || 'plain' : 'plain';
+  const nowAge = latestFeed ? latestFeed.age : life.currentAge;
+  const diary = diaryPages(life, years, feed);
+  const yearRest = latestFeed ? feed.slice(1).filter((e) => e.age === latestFeed.age && e.text && !e.struck).slice(0, 3) : [];
+  const questTotal = life.quests?.length || 0;
+  const questDone = (life.quests || []).filter((q) => q.achieved === 'Y' || q.live === 'Y').length;
 
   return (
-    <div className="pp">
-      {/* ───── 진행 막대 ───── */}
-      <header className="pp-top">
-        <div className="pp-wrap pp-top-in">
-          <div className="pp-agebox">
-            <div className="pp-age">{ended ? deathAge : life.currentAge}<small>세</small></div>
-            <div className="pp-yr">
-              <span className="pp-yr-t">{year}년 · {life.name} · {ff ? '다음 결정까지 빨리 감는 중' : `1년 ≈ ${secText(yearSec)}초`}</span>
-              <div className="pp-prog" aria-hidden="true">
-                <i ref={progRef} style={{ transform: `scaleX(${ended ? 1 : 0})` }} />
-              </div>
-            </div>
-          </div>
+    <div className={'pp dk' + (ff ? ' is-fast' : '') + (paused && !ended ? ' is-paused' : '') + (ended ? ' is-ended' : '')}
+      style={{ '--tier': tier.color, '--tier-edge': tier.edge }}>
+      {notice && <div className="pp-notice" role="status">{notice}</div>}
 
-          <div className="pp-speed">
-            <button type="button" className="pp-b" aria-pressed={paused} disabled={ended} onClick={() => setPaused(!paused)}>
-              {paused ? '▶ 계속' : 'Ⅱ 멈춤'}
+      {/* ═════════ 진행 툴바 (위에 붙음): 재생 · 속도 · 선택지까지 · 알아서 고르기 · 상태 | 음악 · 삶 정리 · 나가기 ═════════ */}
+      <div className="dk-bar">
+        <div className="pp-wrap dk-bar-in">
+          <div className="dk-run" role="group" aria-label="진행 제어">
+            <button type="button" className="dk-play" aria-pressed={paused} disabled={ended} onClick={() => setPaused(!paused)}
+              title={paused ? '재생 (Space)' : '일시정지 (Space)'}>
+              <HxIcon name={paused ? 'play' : 'pause'} /><span>{paused ? '재생' : '일시정지'}</span>
             </button>
-            <span className="pp-sps" role="group" aria-label="진행 속도">
-              {SPEEDS.map((s) => (
-                <button key={s} type="button" aria-pressed={!ff && speed === s} onClick={() => pickSpeed(s)}>
-                  {s}<span className="x">×</span>
+            <span className="dk-seg" role="group" aria-label="진행 속도">
+              {RUNS.map(([s, name]) => (
+                <button key={s} type="button" aria-pressed={!ff && speed === s} disabled={ended} title={`${name} · ${s}배`} onClick={() => pickSpeed(s)}>
+                  {name}
                 </button>
               ))}
             </span>
-            <button type="button" className="pp-b" aria-pressed={ff} disabled={ended || waiting}
-              onClick={() => { setFf(!ff); setPaused(false); }}>
-              다음 결정까지 »
+            <button type="button" className="dk-btn" aria-pressed={ff} disabled={ended || waiting}
+              title="선택할 일이 생기는 해까지 빠르게 건너뛰어요" onClick={() => { setFf(!ff); setPaused(false); }}>
+              <HxIcon name="skip" /><span>선택지까지</span>
             </button>
-            <button type="button" className="pp-b" aria-pressed={autoChoice} disabled={ended}
-              title="결정 창(선택 이벤트·일자리·이민)이 뜨면 잠깐 보여 준 뒤 자동으로 골라요"
-              onClick={() => setAutoChoice(!autoChoice)}>
-              자동 결정 {autoChoice ? '켬' : '끔'}
+            <button type="button" className="dk-btn" aria-pressed={autoChoice} disabled={ended}
+              title="선택 창이 뜨면 잠시 보여 준 뒤 알아서 골라요" onClick={() => setAutoChoice(!autoChoice)}>
+              <HxIcon name="auto" /><span>알아서 고르기</span><em className={autoChoice ? 'on' : ''}>{autoChoice ? '켬' : '끔'}</em>
             </button>
-
-            {/* BGM: ♪ 켜기/끄기 + 음량 (보사노바 해변을 브라우저가 만들어 냄, public/audio/bgm-play.mp3 넣으면 그 곡) */}
-            <span className={'pp-bgm' + (bgm.on ? ' on' : '')} title="배경음악 · 보사노바 해변">
-              <button type="button" aria-pressed={bgm.on} onClick={bgm.toggle}>
-                <span aria-hidden="true">♪</span> {bgm.missing ? '음악 준비 중' : '음악'}
+            <span className={'dk-state' + (ended ? ' end' : paused ? ' pause' : ff ? ' fast' : '')}>
+              <i aria-hidden="true" />{ended ? '삶의 마침표' : paused ? '일시정지' : ff ? '건너뛰는 중' : `1년 ≈ ${secText(yearSec)}초`}
+            </span>
+          </div>
+          <div className="dk-sys">
+            <span className={'dk-bgm' + (bgm.on ? ' on' : '')} title="배경음악 · 보사노바 해변">
+              <button type="button" className="dk-btn" aria-pressed={bgm.on} onClick={bgm.toggle}>
+                <HxIcon name="music" /><span>{bgm.missing ? '준비 중' : '음악'}</span>
               </button>
               <input type="range" min="0" max="1" step="0.05" value={bgm.volume} aria-label="음량"
                 disabled={!bgm.on || bgm.missing} onChange={(e) => bgm.setVolume(e.target.value)} />
             </span>
-
             {!ended && (
-              <button type="button" className="pp-b pp-quit" onClick={() => { setEndName(''); setEndErr(''); setEndOpen(true); }}>삶을 마감</button>
+              <button type="button" className="dk-btn dk-quit" title="이 인생을 영구히 지워요"
+                onClick={() => { setEndName(''); setEndErr(''); setEndOpen(true); }}>
+                <HxIcon name="trash" /><span>삶 정리</span>
+              </button>
             )}
-            <button type="button" className="pp-b ghost" onClick={() => navigate('/')}>나가기</button>
+            <button type="button" className="dk-btn" title="메인으로 나가요. 인생은 그대로 이어할 수 있어요" onClick={() => navigate('/')}>
+              <HxIcon name="exit" /><span>나가기</span>
+            </button>
           </div>
         </div>
-      </header>
+        <div className="dk-prog" aria-hidden="true"><i ref={progTopRef} style={{ transform: `scaleX(${ended ? 1 : 0})` }} /></div>
+      </div>
 
-      {notice && <div className="pp-notice" role="status">{notice}</div>}
-
-      <div className="pp-wrap pp-life">
-        {/* ───── 왼쪽: 나 ───── */}
-        <div className="pp-col">
-          <section className={'pp-panel pp-id' + (tier.dim ? ' dim' : '')}
-            style={{ '--tier': tier.color, '--tier-edge': tier.edge }}>
+      {/* ═════════ 본문 3열: 왼쪽(신원 기록 · 살림 통장) | 가운데(마을 · 올해 소식 · 컨디션 · 생활 리듬) | 오른쪽(살아온 이야기) ═════════ */}
+      <div className="pp-wrap dk-grid">
+        {/* ───── 왼쪽: 신원 기록 · 살림 통장 ───── */}
+        <aside className="dk-side" aria-label="내 상태">
+          {/* 신원 기록 (여권 카드): 물결 무늬 + 등급색 띠 + 테이프로 붙인 폴라로이드
+              띠 색 = 18세까지 집안 수저, 19세부터 내 소득 위치 (은퇴하면 마지막 등급을 흐리게) */}
+          <section className={'dk-card dk-pass' + (tier.dim ? ' dim' : '')} style={{ '--tier': tier.color, '--tier-edge': tier.edge }}>
             <Guilloche />
-            {/* 진한 등급색 띠 + 오른쪽 흰 알약 칩(안에 등급색 점). 등급이 바뀐 해엔 한 번 반짝임 */}
-            <div className="pp-id-top" key={tier.key}><span>신원 기록 · {life.currentCountry}</span><span className="pp-id-chip"><i className="pp-id-dot" aria-hidden="true" />{tier.title}</span></div>
-            {tierSeen.pop && <span key={tierSeen.pop.k} className={'pp-tier-pop ' + tierSeen.pop.dir} role="status">{tierSeen.pop.dir === 'up' ? '▲' : '▼'} {tier.title}</span>}
-            <div className="pp-id-in">
-              <Portrait gender={life.gender} age={life.currentAge} costume={life.costume || wear} />
-              <div>
-                <div className="pp-id-nm">{life.name}</div>
-                <dl className="pp-id-dl">
+            <div className="dk-pass-band" key={tier.key}>
+              <span className="dk-pass-kind">신원 기록 · {life.currentCountry}</span>
+              <span className="dk-pass-chip" title={tier.kind === 'spoon' ? '18세까지는 집안 형편으로 정해져요' : '내 소득을 사는 나라 사람들과 견준 위치예요'}>
+                <i aria-hidden="true" />{tier.title}
+              </span>
+            </div>
+            {tierSeen.pop && (
+              <span key={tierSeen.pop.k} className={'dk-tierpop ' + tierSeen.pop.dir} role="status">
+                {tierSeen.pop.dir === 'up' ? '▲' : '▼'} {tier.title}
+              </span>
+            )}
+            <div className="dk-pass-in">
+              <Portrait look={lookOf({ gender: life.gender, age: life.currentAge, costume: faceWear })} cap={`${ended ? deathAge : life.currentAge}세`} />
+              <div className="dk-pass-who">
+                <span className="dk-pass-nm">{life.name}</span>
+                <span key={`a${life.currentAge}`} className="dk-pass-yr">{ended ? life.birthYear + deathAge : year}년 · {stageText || '아기 시절'}</span>
+                <dl className="dk-pass-dl">
                   <dt>성별</dt><dd>{life.gender === 'M' ? '남성' : '여성'}</dd>
                   <dt>출생</dt><dd><Flag cc={life.birthCountry} />{countryText} · {life.birthYear}년</dd>
                   <dt>거주</dt><dd><Flag cc={life.currentCountry} />{countryName} · {town}</dd>
-                  <dt>출신 가정</dt>
-                  <dd><Spoon level={life.originClass ?? life.wealthClass} /></dd>{/* 태어난 집 형편만 (지금 형편 ▲▼ 표시는 뺌, 11/25 동현님) */}
+                  <dt>출신 가정</dt><dd><Spoon level={originN} /></dd>
                   <dt>학력</dt><dd>{schoolText(life)}</dd>
                   <dt>직업</dt><dd>{jobText(life)}</dd>
-                  {tier.kind !== 'spoon' && <><dt>소득</dt><dd title="내 소득(연봉)을 사는 나라 사람들과 견준 위치예요">{tier.title}</dd></>}
+                  {tier.kind !== 'spoon' && <><dt>소득</dt><dd>{tier.title}</dd></>}
                 </dl>
               </div>
             </div>
+            <TraitChips data={traits} age={life.currentAge} />
           </section>
 
-          <section className="pp-panel">
-            <h3 className="pp-h"><span>상태</span><span className="pp-lbl">0–100</span></h3>
-            {STATS.map(([key, label, color], si) => {
-              const v = Math.max(0, Math.min(100, Math.round(life[key] || 0)));
-              const before = lastYear ? lastYear[si] : null;
-              const diff = before == null ? null : v - before;
-              return (
-                <div key={key} className="pp-stat">
-                  <span>{label}</span>
-                  <span className="pp-track" role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
-                    <span className="pp-bar"><i style={{ width: v + '%', background: color }} /></span>
-                    <span className="pp-knob" style={{ left: v + '%', borderColor: color }}><StatIcon name={key} color={color} /></span>
-                  </span>
-                  <span className="pp-v">{v}</span>
-                  <span className={'pp-dv' + (diff > 0 ? ' up' : diff < 0 ? ' dn' : '')}>
-                    {diff == null ? '' : diff > 0 ? `▲${diff}` : diff < 0 ? `▼${-diff}` : '그대로'}
-                  </span>
-                </div>
-              );
-            })}
-            <details className="pp-help">
-              <summary>상태는 무엇을 뜻하나요?</summary>
-              <ul>{STATS.map(([k, label, , desc]) => <li key={k}><b>{label}</b> {desc}</li>)}</ul>
-              <p>높은 수치는 가능성을 높일 뿐, 결과를 정해 주지는 않아요.</p>
-            </details>
-            <MoneyPanel life={life} year={year} countryName={countryName} />
-            {!ended && life.currentAge >= 15 && (
-              <button type="button" className="shop-b ghost pp-shopbtn" disabled={waiting} title={waiting ? '결정 창을 먼저 골라 주세요' : undefined}
-                onClick={() => setShopOpen(true)}>
-                돈 쓰기 · 투자{life.investType ? ` (${INV_NAME[life.investType] || ''})` : ''}
-              </button>
+          {/* 살림 통장: 통장 카드(순자산) · 연봉 · 소득 위치 막대 · 재산 구성 · 지난 1년 들고 난 돈 · 내 물건 · 주로 다니는 곳 */}
+          <section className="dk-card dk-wallet">
+            <Wallet life={life} year={year} countryName={countryName} />
+            {!ended && (
+              <div className="dk-shop">
+                {life.currentAge >= 15 && (
+                  <button type="button" className="dk-shopbtn main" disabled={waiting} title={waiting ? '선택 창을 먼저 골라 주세요' : undefined}
+                    onClick={() => setShopOpen(true)}>
+                    <HxIcon name="bag" /><span>돈 쓰기 · 투자</span>{life.investType && <small>{INV_NAME[life.investType]}</small>}
+                  </button>
+                )}
+                <button type="button" className="dk-shopbtn" disabled={waiting} title={waiting ? '선택 창을 먼저 골라 주세요' : undefined}
+                  onClick={() => setCostumeOpen(true)}>
+                  <HxIcon name="shirt" /><span>옷 상점</span>
+                </button>
+              </div>
+            )}
+          </section>
+        </aside>
+
+        {/* ───── 가운데: 마을 · 올해 소식 · 컨디션 · 생활 리듬 ───── */}
+        <div className="dk-center">
+          {/* 픽셀 마을: 위에 아무것도 얹지 않음 (32:13 비율 그대로) */}
+          <section className="dk-world" aria-label="마을">
+            <ChatVillage countryCode={life.currentCountry} age={life.currentAge} gender={life.gender}
+              place={placeOf(life)} urban={life.isUrban === 'Y'} family={homeFamily(life)}
+              house={houseOf(life)} vehicle={vehicleOf(life)} costume={life.costume || wear}
+              industry={life.jobIndustry} pet={petOf(life)} happiness={life.happiness} />
+            {/* 마을(같은 나라 접속) 바로 아래: 비회원 안내 한 줄 + 올해의 생활 리듬 (단추를 한 줄로 줄여서) */}
+            {guestToken && (
+              <p className="dk-world-guest" role="note">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+                <span><b>비회원 기록</b>은 이 브라우저에만 임시 보관돼요. 회원가입하면 이어서 간직할 수 있어요.</span>
+              </p>
             )}
             {!ended && (
-              <button type="button" className="shop-b ghost pp-shopbtn" disabled={waiting} title={waiting ? '결정 창을 먼저 골라 주세요' : undefined}
-                onClick={() => setCostumeOpen(true)}>
-                상점
-              </button>
+              <div className={'dk-rhythm' + (life.needFocus ? ' need' : '')}>
+                <span className="dk-rhythm-h">
+                  올해의 생활 리듬
+                  {focusOpts.length > 0 && <small>{life.needFocus ? '새 시기 · 골라 주세요' : '숫자 키 1~4'}</small>}
+                </span>
+                {focusOpts.length === 0 ? (
+                  <span className="dk-rhythm-baby">부모님 품에서 자라는 때예요 · 여섯 살부터 고를 수 있어요</span>
+                ) : (
+                  <span className="dk-rhythm-body">
+                    <span className="dk-rhythm-list">
+                      {focusOpts.slice(0, 4).map((f, i) => (
+                        <button key={f} type="button" className="dk-rh" aria-pressed={life.focusCode === f}
+                          title={FOCUS[f]?.desc} onClick={() => chooseFocus(f)}>
+                          <kbd aria-hidden="true">{i + 1}</kbd>
+                          <span className="dk-rh-nm">{focusLabel(f, life)}</span>
+                          <span className="dk-rh-fx">
+                            {(FOCUS[f]?.desc || '').split(' ').filter(Boolean).map((t) => (
+                              <em key={t} className={t.endsWith('↑') ? 'up' : t.endsWith('↓') ? 'dn' : ''}>{t}</em>
+                            ))}
+                          </span>
+                        </button>
+                      ))}
+                    </span>
+                  </span>
+                )}
+              </div>
             )}
           </section>
 
-          {/* 내 퀘스트: 시작할 때 고른 것을 계속 보이게 (퀘스트를 안 고른 인생·비회원은 칸을 안 그림) */}
+          {/* 올해 소식 (역 안내판처럼 어두운 판): 가장 최근 이야기를 크게, 같은 해 앞선 소식은 아래 작게
+              일의 성격(좋은 일·힘든 일·큰 사건·삶의 마디·세상 소식)에 따라 표식 색이 바뀜 */}
+          <div className={'dk-now t-' + nowTone} role="status" aria-live="polite">
+            <div className="dk-now-top">
+              <span className="dk-now-tag"><i aria-hidden="true" />{NOW_TAG[nowTone]}</span>
+              <span className="dk-now-when">{nowAge}세 · {life.birthYear + nowAge}년</span>
+              {thisYearCount > 1 && <span className="dk-now-cnt">올해 소식 {thisYearCount}개</span>}
+            </div>
+            <p key={latestFeed?.id ?? 'none'} className="dk-now-t">
+              {latestFeed ? splitMoney(latestFeed.text).map((p, j) => (p.k ? <span key={j} className={'fm-' + p.k}>{p.t}</span> : p.t)) : '한 해가 흐르면 이곳에 새로운 소식이 떠올라요.'}
+            </p>
+            {latestFeed?.fx && <div className="dk-now-fx"><EffectChips effect={latestFeed.fx} /></div>}
+            {yearRest.length > 0 && (
+              <ul className="dk-now-rest">
+                {yearRest.map((e, i) => (
+                  <li key={e.id ?? i} className={'t-' + (NOW_TONE[feedKind(e)] || 'plain')}>{e.text}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <section className="dk-card dk-cond">
+            <h3 className="dk-h">컨디션<small>0–100 · 지난해와 비교</small></h3>
+            <div className="dk-stats">
+              {STATS.map(([key, label, color, desc], si) => {
+                const v = Math.max(0, Math.min(100, Math.round(life[key] || 0)));
+                const before = lastYear ? lastYear[si] : null;
+                return <HudStat key={key} k={key} label={label} color={color} desc={desc} v={v} before={before} age={life.currentAge} />;
+              })}
+            </div>
+          </section>
+
+          {ended && (
+            <section className="dk-card dk-cmd">
+              <div className="dk-end">
+                <h3 className="dk-h">삶의 마침표</h3>
+                <p>
+                  <b>{life.name}</b> 님은 {life.birthYear + deathAge}년, {deathAge}세에 세상을 떠났어요.
+                  {life.deathCause && <span className="pp-sub"> ({life.deathCause})</span>}
+                </p>
+                <p className="pp-sub">잠시 뒤 엔딩 크레딧이 시작돼요.</p>
+                <Button type="primary" onClick={() => navigate(`/result/${life.lifeId}`)}>엔딩 크레딧 바로 보기</Button>
+              </div>
+            </section>
+          )}
           {life.quests?.length > 0 && (
-            <section className="pp-panel pp-quests">
-              <h3 className="pp-h"><span>내 퀘스트</span><span className="pp-lbl">{life.quests.length}개</span></h3>
+            <section className="dk-card pp-quests dk-p-goals">
+              <h3 className="dk-h"><span className="dk-hic"><DockIcon name="quests" /></span>나의 목표<small>{questDone} / {questTotal} 달성</small></h3>
               <ul>
                 {life.quests.map((q) => (
                   <li key={q.questId} className={q.achieved === 'Y' || q.live === 'Y' ? 'done' : q.live === 'NOW' ? 'now' : ''}>
                     <b>{q.questName}{(q.achieved === 'Y' || q.live === 'Y') && <em className="pp-qdone"> 달성</em>}
                       {q.achieved == null && q.live === 'NOW' && <em className="pp-qnow" title="끝날 때 상태로 판정해요. 지금은 조건을 채우고 있어요."> 지금 달성 중</em>}</b>
                     {q.description && <small>{q.description}</small>}
-                    {/* 기대수명 퀘스트: 태어난 해 기대수명 기준이라 화면 오른쪽 나라 칸(지금 해 기대수명)과 헷갈리지 않게 목표 나이를 바로 보여 줌 (11/24) */}
-                    {/* 빚 없이 마치기: 돈을 번 적이 있어야 달성 (어릴 때 끝나면 미달성, 11/30) → 아직 번 적 없으면 안내 */}
                     {q.questType === 'ASSETS' && q.achieved == null && !(life.income > 0 || life.jobStatus) && (
                       <small className="pp-qgoal">일해서 돈을 벌어 본 뒤에 마쳐야 달성돼요</small>
                     )}
-                    {/* 행복한 노후: 65세 이상 살고 끝날 때 행복 N 이상 → 아직 65세 전이면 남은 해, 넘었으면 지금 행복을 보여 줌 (11/30) */}
                     {q.questType === 'HAPPINESS' && q.achieved == null && Number.isFinite(Number(q.targetValue)) && (
                       <small className="pp-qgoal">
                         {life.currentAge < 65
-                          ? `65세까지 ${65 - life.currentAge}년 남았어요 · 지금 행복 ${Math.round(life.happiness)} / ${Number(q.targetValue)}`
-                          : `지금 행복 ${Math.round(life.happiness)} / ${Number(q.targetValue)} · 끝날 때 이 이상이면 성공`}
+                          ? `65세까지 ${65 - life.currentAge}년 남았어요 · 지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)}`
+                          : `지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)} · 끝날 때 이 이상이면 성공`}
                       </small>
                     )}
-                    {/* 12/11: 기준을 이 세대 기대수명(cohortLe, 살아가는 해마다 그해 생명표)으로, 없으면 태어난 해 기대수명 */}
                     {q.questType === 'AGE_EXP' && (life.cohortLe ?? life.lifeExpectancy) != null && Number.isFinite(Number(q.targetValue)) && (
                       <small className="pp-qgoal">
-                        목표 {Math.ceil((life.cohortLe ?? life.lifeExpectancy) + Number(q.targetValue))}세까지 ({life.cohortLe != null ? `${life.birthYear}년생 기대수명` : '태어난 해 기대수명'} {Math.round(life.cohortLe ?? life.lifeExpectancy)}세 + {Number(q.targetValue)}년)
+                        목표 {Math.ceil((life.cohortLe ?? life.lifeExpectancy) + Number(q.targetValue))}세까지 ({life.cohortLe != null ? `${life.birthYear}년생 기준` : '출생 해 기준'} {Math.round(life.cohortLe ?? life.lifeExpectancy)}세 + {Number(q.targetValue)}년)
                       </small>
                     )}
                   </li>
@@ -920,74 +998,26 @@ function PlayPage() {
               </ul>
             </section>
           )}
-
-          {/* 비회원 안내 (C03-8): 이어하기는 이 브라우저의 임시 토큰으로만 됨 */}
-          {guestToken && (
-            <section className="pp-panel pp-guest" role="note">
-              <p>브라우저 기록을 지우면 이어하기가 사라져요. 회원가입하면 계속 보관돼요.</p>
-              <div className="pp-guest-b">
-                <button type="button" className="pp-b" onClick={() => navigate('/join')}>회원가입</button>
-                <button type="button" className="pp-b" onClick={() => navigate('/login')}>로그인</button>
-              </div>
-            </section>
-          )}
+          <section className="dk-card dk-p-fam">
+            <h3 className="dk-h"><span className="dk-hic"><DockIcon name="family" /></span>내 곁의 가족<small>{aliveFamCount > 0 ? `함께하는 가족 ${aliveFamCount}명` : '가족'}</small></h3>
+            <FamilyTree life={life} look={lookOf({ gender: life.gender, age: life.currentAge, costume: faceWear })} />
+          </section>
         </div>
 
-        {/* ───── 가운데: 마을 · 올해의 초점 · 인생 기록 ───── */}
-        <div className="pp-col">
-          <section className="pp-panel pp-scene">
-            <ChatVillage countryCode={life.currentCountry} age={life.currentAge} gender={life.gender}
-              place={placeOf(life)} urban={life.isUrban === 'Y'} family={homeFamily(life)}
-              house={houseOf(life)} vehicle={vehicleOf(life)} costume={life.costume || wear}
-              industry={life.jobIndustry} pet={petOf(life)} happiness={life.happiness} />
-            <p className="pp-scenecap"><Flag cc={life.currentCountry} />{liveText} · {town} · {stageText}{life.jobStatus === 'EMPLOYED' && life.jobName ? ` · ${life.jobName}` : ''}</p>
-          </section>
-
-          {ended ? (
-            <section className="pp-panel pp-end">
-              <h3 className="pp-h"><span>삶을 마쳤어요</span></h3>
-              <p>
-                <b>{life.name}</b> 님은 {life.birthYear + deathAge}년, {deathAge}세에 세상을 떠났어요.
-                {life.deathCause && <span className="pp-sub"> ({life.deathCause})</span>}
-              </p>
-              <p className="pp-sub">잠시 뒤 엔딩 크레딧이 시작돼요.</p>
-              <Button type="primary" onClick={() => navigate(`/result/${life.lifeId}`)}>엔딩 크레딧 바로 보기</Button>
-            </section>
-          ) : (
-            <section className="pp-panel">
-              <h3 className="pp-h"><span>올해의 초점</span>{focusOpts.length > 0 && <span className="pp-lbl">언제든 바꿀 수 있어요</span>}</h3>
-              <div className="pp-status">{stageText || '아기'} · {town} · {countryName}</div>
-              {focusOpts.length === 0 ? (
-                <p className="pp-sub pp-baby">지금은 부모님 품에서 자라는 때예요. 여섯 살부터는 한 해 동안 마음 쏟을 곳을 직접 정해요.</p>
-              ) : (
-                <>
-                  {life.needFocus && <p className="pp-tip">삶의 새 단계예요. 올해 무엇에 힘을 쏟을지 정해 주세요. 그냥 두면 자동으로 골라요.</p>}
-                  <div className="pp-chips">
-                    {focusOpts.map((f) => (
-                      <button key={f} type="button" className="pp-chip" aria-pressed={life.focusCode === f}
-                        onClick={() => chooseFocus(f)}>
-                        <span>{focusLabel(f, life)}</span>
-                        <small>{FOCUS[f]?.desc}</small>
-                      </button>
-                    ))}
-                  </div>
-                </>
-              )}
-            </section>
-          )}
-
-          <section className="pp-panel pp-feedp">
-            <h3 className="pp-h"><span>인생 기록</span><span className="pp-lbl">최근 순</span></h3>
-            <p className="pp-tgline">{year}년 · {life.name}의 {lived}번째 해{aliveNow != null && !ended ? ` · 같은 해 태어난 또래 약 ${Math.round(aliveNow * 100)}%가 살아 있어요` : ''}</p>
+        {/* ───── 오른쪽: 살아온 이야기 (왼쪽·가운데 높이에 맞추고 안에서 굴림) ───── */}
+        <aside className="dk-card dk-log" aria-label="살아온 이야기">
+          <h3 className="dk-h"><span className="dk-hic"><HxIcon name="clock" /></span>살아온 이야기<small>{lived}번째 해</small></h3>
+          <div className="dk-log-body">
             {feed.length === 0 ? (
-              <p className="pp-sub">한 해가 지나면 여기에 기록이 쌓여요.</p>
+              <p className="pp-sub">한 해가 흐르면 여기에 이야기가 차곡차곡 쌓여요.</p>
             ) : (
-              <ul className="pp-feed">
+              <ul className="pp-feed dk-feed">
                 {feed.map((e, i) => {
                   const kind = feedKind(e);
+                  const first = i === 0 || feed[i - 1].age !== e.age;
                   return (
-                    <li key={e.id ?? `k${i}`} className={[kind ? 'fk-' + kind : '', e.struck ? 'fk-struck' : ''].join(' ').trim() || undefined}>
-                      <span className="a">{e.age}세</span>
+                    <li key={e.id ?? `k${i}`} className={[kind ? 'fk-' + kind : '', e.struck ? 'fk-struck' : '', e.age === feed[0].age ? 'is-now' : '', first ? 'is-first' : ''].join(' ').trim() || undefined}>
+                      <span className="a">{first ? `${e.age}세` : ''}</span>
                       <span className="x">
                         {e.q && <small className="pp-q">{e.q}</small>}
                         {e.flow?.length ? (
@@ -1005,7 +1035,6 @@ function PlayPage() {
                           </ul>
                         )}
                         {e.fx && <EffectChips effect={e.fx} />}
-                        {/* 큰 역사 사건 경고등: 줄이 처음 생길 때 세 번 깜빡이고 켜진 채로 남음 */}
                         {kind === 'alert' && <span className="pp-alert" role="status"><i aria-hidden="true" />큰 사건</span>}
                       </span>
                     </li>
@@ -1013,108 +1042,55 @@ function PlayPage() {
                 })}
               </ul>
             )}
-          </section>
-        </div>
+          </div>
+        </aside>
+      </div>
 
-        {/* ───── 오른쪽: 가족과 삶 · 인생 지도 · 생존 곡선 · 나라 ───── */}
-        <div className="pp-col">
-          <section className="pp-panel">
-            <h3 className="pp-h"><span>가족과 삶</span></h3>
-            <FamilyRows life={life} countryName={countryName} stageText={stageText} />
-          </section>
+      {/* ═════════ 아래 '삶의 기록': 메뉴에 숨기지 않고 전부 펼쳐 둠 (줄마다 높이를 맞춤) ═════════
+          한 줄에 같은 시대를 사는 사람들 | 나라·시대 | 연대별 발자취(일기장, 누르면 같은 칸에서 한 쪽씩 펼침) (가족·목표는 가운데, 타고난 특성은 신원 기록 아랫단) */}
+      <section className="pp-wrap dk-info" aria-label="삶의 기록">
+        <h2 className="dk-info-h">삶의 기록<small>{life.name} · {life.birthYear}년생</small></h2>
 
+        <div className="dk-row dk-row-3">
           {life.peers?.length > 0 && (
-            <section className="pp-panel">
-              <h3 className="pp-h"><span>같은 해에 태어난 사람들</span><span className="pp-lbl">{life.birthYear}년생 또래</span></h3>
-              {/* 실제 플레이어의 인생이 먼저 (같은 연대 · 태어난 해가 가까운 순), 4명이 안 되면 만든 또래로 채움 (11/25 동현님) */}
-              <ul className="pp-peers">
+            <section className="dk-card dk-panel dk-p-peers">
+              <h3 className="dk-h"><span className="dk-hic"><DockIcon name="peers" /></span>같은 시대를 사는 사람들<small title={`${life.birthYear}년생 무렵`}>{life.peers.filter((p) => p.alive).length}/{life.peers.length}명 진행 중</small></h3>
+              <ul className="dk-peers">
                 {life.peers.map((p, i) => (
-                  <li key={i} className={(p.alive ? '' : 'gone') + (p.real ? ' real' : '')}>
+                  <li key={i} className={(p.alive ? 'on' : 'gone') + (p.real ? ' real' : '')}>
+                    <Flag cc={p.countryCode} />
                     <b>{p.name}</b>
-                    <small><Flag cc={p.countryCode} />{p.countryName || p.countryCode} · {p.gender === 'M' ? '남' : '여'}{p.real && p.birthYear && p.birthYear !== life.birthYear ? ` · ${p.birthYear}년생` : ''}</small>
-                    {/* 세상을 떠난 또래는 나이를 붙이지 않음 (나이가 계속 오르던 것) · 실제 플레이어가 아직 내 나이까지 못 살았으면 그 사람 지금 나이 */}
-                    <span>{p.alive ? `${p.age ?? life.currentAge}세 · ${p.status}` : p.status}</span>
+                    {p.real && <em>실제</em>}
+                    <span className="dk-peer-st">
+                      {p.alive ? `${p.age ?? life.currentAge}세 · ${p.status}` : p.status}
+                    </span>
+                    <i className="dk-peer-dot" title={p.alive ? '진행 중' : '마감'} aria-label={p.alive ? '진행 중' : '마감'} />
                   </li>
                 ))}
               </ul>
             </section>
           )}
-
-          <section className="pp-panel">
-            <h3 className="pp-h"><span>특성</span><span className="pp-lbl">지금 적용 중</span></h3>
-            <TraitRows data={traits} age={life.currentAge} />
-          </section>
-
-          <section className="pp-panel">
-            <h3 className="pp-h"><span>인생 지도</span><span className="pp-lbl">한 칸 = 1년</span></h3>
-            {/* 칸에 마우스를 올리면(터치는 누르면) 그해 말풍선 */}
-            <div className="pp-grid10" aria-label={`인생 지도: 한 칸이 1년, ${lived}년을 살았어요. 칸을 누르면 그해 이야기가 보여요.`}
-              onMouseLeave={() => setMapTip(null)}>
-              {Array.from({ length: mapYears }, (_, i) => {
-                const done = i < lived && !(ended && i === deathAge);
-                const y = years[i];
-                const lvl = y == null ? 2 : y.h >= 70 ? 3 : y.h >= 50 ? 2 : 1;
-                const show = (e) => {
-                  const r = e.currentTarget.getBoundingClientRect();
-                  setMapTip({ age: i, x: Math.min(window.innerWidth - 290, r.left), y: r.bottom + 6 });
-                };
-                return (
-                  <button key={i} type="button"
-                    className={'c'
-                      + (done ? ' lv' + lvl : '')
-                      + (!ended && i === life.currentAge ? ' cur' : '')
-                      + (ended && i === deathAge ? ' dead' : '')
-                      + (i === Math.floor(le) ? ' le' : '')}
-                    aria-label={`${i}세 (${life.birthYear + i}년)`}
-                    onMouseEnter={show} onFocus={show} onBlur={() => setMapTip(null)}
-                    onClick={(e) => (mapTip?.age === i ? setMapTip(null) : show(e))} />
-                );
-              })}
-            </div>
-            <div className="pp-gridkey">
-              <span><i className="lv1" /><i className="lv2" /><i className="lv3" /> 진한 칸일수록 행복한 해</span>
-              <span><i className="le" /> 기대수명 {le.toFixed(1)}세</span>
-            </div>
-            {/* 말풍선은 body 에 붙임: 유리 카드(backdrop-filter)가 position: fixed 의 기준이 되어
-                말풍선이 카드 밖 엉뚱한 곳(화면 밖)에 그려져 안 보이던 문제 */}
-            {mapTip && createPortal(
-              <div className="pp-maptip" role="status" style={{ left: mapTip.x, top: mapTip.y }}>
-                <MapTipText age={mapTip.age} life={life} y={years[mapTip.age]} feed={feed} le={le} />
-              </div>,
-              document.body,
-            )}
-          </section>
-
-          {curve && (
-            <section className="pp-panel">
-              <h3 className="pp-h"><span>생존 곡선</span><span className="pp-lbl">같은 해 태어난 사람</span></h3>
-              <SurvivalChart curve={curve} age={ended ? deathAge : life.currentAge} ended={ended} />
-            </section>
-          )}
-
-          <section className="pp-panel pp-cty">
-            <h3 className="pp-h">
-              <span>{cty?.nameKo || countryName}{cty?.decade ? ` · ${cty.decade}년대` : ''}{eraMode === 'born' ? ' (출생)' : ''}</span>
-              {(eraChanged || migrated) && (
-                <span className="pp-ctybtns">
-                  {eraChanged && (
-                    <button type="button" className="pp-ctysw" onClick={() => setCtyEra(eraMode === 'born' ? 'cur' : 'born')}>
-                      {eraMode === 'born' ? '현재 시대 기준' : '출생 시대 기준'}
-                    </button>
-                  )}
-                  {migrated && (
-                    <button type="button" className="pp-ctysw" onClick={() => setCtyView(ctyMode === 'born' ? 'cur' : 'born')}>
-                      {ctyMode === 'born' ? '사는 나라 보기' : '태어난 나라 보기'}
-                    </button>
-                  )}
-                </span>
-              )}
+          <section className="dk-card dk-panel pp-cty dk-p-cty">
+            <h3 className="dk-h">
+              <span className="dk-hic"><DockIcon name="world" /></span>
+              {cty?.nameKo || countryName}{cty?.decade ? ` · ${cty.decade}년대` : ''}{eraMode === 'born' ? ' (출생)' : ''}
+              <small>그 시대 나라 모습</small>
             </h3>
-            <dl>
-              {ctyMode === 'cur' && eraMode === 'cur' && life.histName && life.histName !== countryName && (<><dt>당시 국가명</dt><dd>{life.histName}</dd></>)}
-              {countryRows(cty).map(([k, v]) => (<Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>))}
-              {ctyMode === 'cur' && (<><dt>사는 곳</dt><dd>{town}</dd></>)}
-            </dl>
+            <div className="dk-cty-meta">
+              {ctyMode === 'cur' && eraMode === 'cur' && life.histName && life.histName !== countryName && <span className="dk-cty-chip"><small>당시 국가명</small>{life.histName}</span>}
+              {ctyMode === 'cur' && <span className="dk-cty-chip"><small>사는 곳</small>{town}</span>}
+              {eraChanged && (
+                <button type="button" className="pp-ctysw" onClick={() => setCtyEra(eraMode === 'born' ? 'cur' : 'born')}>
+                  {eraMode === 'born' ? '현재 시대 보기' : '출생 시대 보기'}
+                </button>
+              )}
+              {migrated && (
+                <button type="button" className="pp-ctysw" onClick={() => setCtyView(ctyMode === 'born' ? 'cur' : 'born')}>
+                  {ctyMode === 'born' ? '사는 나라 보기' : '태어난 나라 보기'}
+                </button>
+              )}
+            </div>
+            <CountryBoard c={cty} />
             {cty && (
               <p className="pp-src">
                 {cty.sourceTitle ? `출처: ${cty.sourceTitle}` : '출처: 유엔·세계은행 공개 통계'}
@@ -1123,16 +1099,18 @@ function PlayPage() {
               </p>
             )}
           </section>
-        </div>
-      </div>
 
-      {/* C10 이민 목적지 ('떠난다'를 고른 뒤) - 나라를 옮기는 큰 결정이라 두 번 눌러 결정 */}
-      {/* 돈 쓰기 '이민 가기'면 나라별 비용(life.destCosts)을 같이 보여 줌 (잘사는 나라일수록 비쌈, 11/30) */}
-      <DecisionModal open={showDest} label="이주 결정" meta={`${life.currentAge}세 · ${year}년`}
+          <DiaryBox life={life} pages={diary} />
+        </div>
+
+      </section>
+
+      {/* C10 이민 목적지 */}
+      <DecisionModal open={showDest} label="이주 선택" meta={`${life.currentAge}세 · ${year}년`}
         title="어디로 떠날까요?"
         text={life.destCosts
-          ? '잘사는 나라일수록 이민 비용(정착 자금)이 비싸고 행복은 오르지만, 이민자라 소득은 깎여요. 비용을 낼 수 있는 나라만 보여요. 상위·중상위 나라는 지식 60 이상이거나 대학을 나와야 갈 수 있어요.'
-          : '잘사는 나라일수록 행복은 오르지만, 이민자라 소득은 깎여요.'}
+          ? '잘사는 나라일수록 이민 비용(정착 자금)이 비싸고 기분은 오르지만, 이민자라 소득은 깎여요. 비용을 낼 수 있는 나라만 보여요. 상위·중상위 나라는 역량 60 이상이거나 대학을 나와야 갈 수 있어요.'
+          : '잘사는 나라일수록 기분은 오르지만, 이민자라 소득은 깎여요.'}
         options={(life.destinations || []).map((d) => {
           const cost = life.destCosts?.[d.countryCode];
           const gdp = d.gdpPerCapita ? `1인당 GDP ${money(d.gdpPerCapita)}` : '';
@@ -1145,20 +1123,20 @@ function PlayPage() {
         busy={busy}
         onPick={(o) => (destPick === o.code ? decide('/api/engine/destination', { countryCode: o.code }) : setDestPick(o.code))}
         auto={decKind === 'dest' ? decAuto : undefined}
-        hint={autoChoice && !decAuto ? '이번 창은 자동 결정을 멈췄어요. 직접 골라 주세요.' : undefined}
+        hint={autoChoice && !decAuto ? '이번 창은 잠시 멈췄어요. 원하는 선택지를 눌러 주세요.' : undefined}
         footer={<FateFooter onFate={fateDest} busy={busy} auto={autoChoice} onAuto={setAutoChoice} hideFate={!!decAuto} />} />
 
-      {/* 삶을 마감 (11/25 동현님): 회원 탈퇴처럼 강한 경고 → 이름을 그대로 입력해야 지울 수 있음 */}
-      <Modal open={endOpen} title="정말 삶을 마감할까요?" onClose={endBusy ? undefined : () => setEndOpen(false)}>
+      {/* 삶 정리(영구 삭제) */}
+      <Modal open={endOpen} title="정말 삶을 정리할까요?" onClose={endBusy ? undefined : () => setEndOpen(false)}>
         <div className="pp-endbox">
           <p className="pp-endwarn"><b aria-hidden="true">!</b>이 인생은 <em>영구히 삭제</em>되고 되돌릴 수 없어요.</p>
           <ul className="pp-endlist">
-            <li><b>{life.name}</b>({life.currentAge}세)의 인생 기록 · 인생 지도 · 경험이 모두 지워져요.</li>
+            <li><b>{life.name}</b>({life.currentAge}세)의 이야기와 경험이 모두 지워져요.</li>
             <li>엔딩 크레딧 · 결과 화면 · 추모관에도 남지 않아요.</li>
-            <li>이 인생에서 고른 퀘스트와 산 옷도 함께 사라져요. 특성 포인트는 그대로 남아요.</li>
+            <li>이 인생에서 고른 목표와 산 옷도 함께 사라져요. 특성 포인트는 그대로 남아요.</li>
           </ul>
           <label className="pp-endlabel">
-            확인을 위해 이름 <b>{life.name}</b>{eul(life.name)} 그대로 입력해 주세요.
+            확인을 위해 이름 <b>{life.name}</b>{eul(life.name).slice(life.name.length)} 그대로 입력해 주세요.
             <input value={endName} onChange={(e) => setEndName(e.target.value)} placeholder={life.name} autoComplete="off" disabled={endBusy} />
           </label>
           {endErr && <p className="pp-enderr" role="alert">{endErr}</p>}
@@ -1170,7 +1148,7 @@ function PlayPage() {
                 setEndErr('');
                 client.post('/api/engine/delete', { lifeId: life.lifeId, guestToken })
                   .then(() => navigate('/', { replace: true }))
-                  .catch((err) => { setEndErr(typeof err.response?.data === 'string' ? err.response.data : '삶을 마감하지 못했어요. 잠시 뒤 다시 해 주세요.'); setEndBusy(false); });
+                  .catch((err) => { setEndErr(typeof err.response?.data === 'string' ? err.response.data : '삶을 정리하지 못했어요. 잠시 뒤 다시 해 주세요.'); setEndBusy(false); });
               }}>
               {endBusy ? '지우는 중…' : '영구히 삭제하기'}
             </Button>
@@ -1208,7 +1186,6 @@ function PlayPage() {
         title="일자리 제안이 들어왔어요"
         text={`할 수 있는 일 ${life.jobOffers?.length || 0}가지예요. 고르면 바로 그 일을 시작해요.`}
         options={(life.jobOffers || []).map((j) => ({
-          // 소득: 한국 체감 월급 + 국제 비교 연 $ (예전 '소득 ×0.6' 대신, 서버 yearIncome = 그해 1인당 GDP × 배율)
           key: j.jobId, jobId: j.jobId, title: j.jobName,
           tag: j.yearIncome != null ? `월 ${won(j.yearIncome / 12, life.krwPerUsd)}` : `소득 ×${j.incomeRate}`,
           sub: `${INDUSTRY[j.industry] || j.industry} · ${EDU_REQ[j.requiredEdu] || j.requiredEdu}`
@@ -1217,7 +1194,7 @@ function PlayPage() {
         busy={busy}
         onPick={(o) => decide('/api/engine/job', { jobId: o.jobId })}
         auto={decKind === 'job' ? decAuto : undefined}
-        hint={autoChoice && !decAuto ? '이번 창은 자동 결정을 멈췄어요. 직접 골라 주세요.' : undefined}
+        hint={autoChoice && !decAuto ? '이번 창은 잠시 멈췄어요. 원하는 선택지를 눌러 주세요.' : undefined}
         footer={(
           <FateFooter onFate={fateJob} busy={busy} auto={autoChoice} onAuto={setAutoChoice} hideFate={!!decAuto}>
             <Button type="ghost" size="sm" disabled={busy} onClick={() => setSkipJobAge(life.currentAge)}>올해는 넘기기</Button>
@@ -1245,12 +1222,6 @@ const REFLECT_Q = {
   70: [[(n) => `일흔 살 ${n}에게 가장 자랑스러운 것은 무엇일까요?`, () => '끝까지 곁에 있어 준 사람들'],
   [() => '먼 훗날 누군가 당신을 떠올린다면, 어떤 장면이면 좋겠어요?', () => '함께 웃던 저녁 식탁']],
 };
-
-// 목적격 조사 (받침 있으면 '을', 없으면 '를')
-function eul(w) {
-  const ch = String(w || '').trim().slice(-1).charCodeAt(0);
-  return ch >= 0xac00 && ch <= 0xd7a3 && (ch - 0xac00) % 28 !== 0 ? '을' : '를';
-}
 
 function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
   const age = life.currentAge;
@@ -1292,7 +1263,7 @@ function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
             onFocus={() => setHold(true)} onChange={(e) => { setText(e.target.value); setHold(true); }} />
           <div className="dec-ch">
             <button type="button" className="dec-opt" onClick={() => onClose(text)}>
-              <span className="dec-k">1</span><b>적어 두고 계속 살기</b><small>적어 둔 한 줄은 인생 기록에 남아요</small>
+              <span className="dec-k">1</span><b>적어 두고 계속 살기</b><small>적어 둔 한 줄은 살아온 이야기에 남아요</small>
             </button>
             <button type="button" className="dec-opt" onClick={() => onClose('')}>
               <span className="dec-k">2</span><b>마음속에 담고 계속 살기</b>
@@ -1313,174 +1284,326 @@ function ReflectModal({ life, aliveNow, countryName, auto, speed, onClose }) {
   );
 }
 
-// 결정 창 아래 '자동으로 선택하기' 단추 + '앞으로 나오는 결정도 자동으로' (직업·이민 창, 선택 이벤트 창과 같은 모양)
+// 선택 창 아래 '이번만 맡기기' + '앞으로도 알아서 고르기'
 function FateFooter({ onFate, busy, auto, onAuto, hideFate, children }) {
   return (
     <div className="dec-fate">
       {children}
-      {!hideFate && <button type="button" className="dec-fate-b" disabled={busy} onClick={onFate}>자동으로 선택하기</button>}
+      {!hideFate && <button type="button" className="dec-fate-b" disabled={busy} onClick={onFate}>이번만 맡기기</button>}
       <label className="dec-fate-auto">
         <input type="checkbox" checked={auto} onChange={(e) => onAuto(e.target.checked)} />
-        앞으로 나오는 결정도 자동으로
+        앞으로도 알아서 고르기
       </label>
     </div>
   );
 }
 
-// 특성 칸 (C13): 특성 4종 레벨과 지금 인생에 적용되는 효과 한 줄 + 2세에 고른 기질
-//   효과 문장은 lifeText.traitLine (윤아님 이벤트 확률·엔진 공부 재능에 실제로 곱해지는 값)
-function TraitRows({ data, age }) {
-  const list = data?.traits || [];
-  const any = list.some((t) => (t.effect || 0) !== 0);
+// ───────── 연대별 발자취 = 내 일기장 ─────────
+//   덮여 있을 땐 표지(삶의 기록 셋째 칸): '○○의 일기장' · 쓴 해 · 장 수 · 고무줄 · '눌러서 펼치기'
+//   누르면 같은 칸에서 한 쪽씩 펼침: 10년 = 한 쪽, ◀ ▶ 로 넘김, '덮기'로 닫음
+//   쪽마다 중요한 일 6개까지 나이 순(큰 일은 형광펜) · '그 밖의 일 n개' · 맨 아래 '그 무렵 나는' 쪽지
+//   글씨는 손글씨체(나눔손글씨 펜, 구글 글꼴을 이 화면에서만 불러옴)
+const DIARY_FONT = 'https://fonts.googleapis.com/css2?family=Nanum+Pen+Script&display=swap';
+const useDiaryFont = () => {
+  useEffect(() => {
+    if (document.getElementById('font-diary')) return;
+    const l = document.createElement('link');
+    l.id = 'font-diary';
+    l.rel = 'stylesheet';
+    l.href = DIARY_FONT;
+    document.head.appendChild(l);
+  }, []);
+};
+const ARC_RANK = ['death', 'alert', 'bad', 'ms', 'loss', 'big', 'gain', 'hist', 'woe', 'ms2', 'dec', 'warm', 'daily'];
+const ARC_BIG = new Set(['death', 'alert', 'bad', 'ms', 'loss', 'big', 'gain', 'hist']);
+const ARC_PICK = 6;
+
+// 10년마다 한 쪽: { d, from, to, items(나이 순), more, snap(그 시기 끝 무렵 체력·기분·자산) }
+function diaryPages(life, years, feed) {
+  const maxAge = life.status === 'ENDED' ? (life.deathAge ?? life.currentAge) : life.currentAge;
+  const rank = (e) => {
+    const r = ARC_RANK.indexOf(feedKind(e));
+    return r < 0 ? 99 : r;
+  };
+  const pages = [];
+  for (let d = 0; d <= Math.floor(maxAge / 10); d++) {
+    const from = d * 10;
+    const to = Math.min(maxAge, from + 9);
+    const all = feed.filter((e) => e.age >= from && e.age <= to && e.text && e.kind !== 'ledger' && e.kind !== 'note' && !e.focusKey && !e.struck);
+    const items = all
+      .map((e) => ({ e, r: rank(e) }))
+      .sort((a, b) => a.r - b.r || a.e.age - b.e.age)
+      .slice(0, ARC_PICK)
+      .map((x) => x.e)
+      .sort((a, b) => a.age - b.age);
+    let snap = null;
+    for (let a = to; a >= from; a--) {
+      if (years[a]) { snap = { age: a, ...years[a] }; break; }
+    }
+    pages.push({ d, from, to, items, more: all.length - items.length, total: all.length, snap });
+  }
+  return pages;
+}
+
+// 덮인 일기장 (표지): 누르면 같은 칸에서 한 쪽씩 펼쳐짐
+function DiaryCover({ life, pages, onOpen }) {
+  const lastYear = life.birthYear + (pages.length ? pages[pages.length - 1].to : 0);
+  const total = pages.reduce((t, p) => t + p.total, 0);
   return (
-    <ul className="pp-traits">
-      <li>
-        <span className="pp-tr-i" aria-hidden="true">🌱</span>
-        <b>기질</b>
-        <span>{data?.temper ? `${data.temper} 아이` : age < 3 ? '두 살 무렵 정해져요' : '정해지지 않음'}</span>
-      </li>
-      {list.map((t) => {
-        const v = TRAIT_VIEW[t.traitId] || { label: t.traitId, icon: '•' };
-        const line = traitLine(t);
-        return (
-          <li key={t.traitId} className={line.on ? 'on' : ''}>
-            <span className="pp-tr-i" aria-hidden="true">{v.icon}</span>
-            <b>{v.label} <small>Lv.{t.level}</small></b>
-            <span>{line.text}</span>
-          </li>
-        );
-      })}
-      {list.length > 0 && !any && <li className="pp-tr-note">회원은 마이페이지에서 특성을 키우면 다음 인생부터 적용돼요.</li>}
-    </ul>
+    <button type="button" className="dk-cover" aria-expanded={false} onClick={onOpen}>
+      <span className="dk-cover-band" aria-hidden="true" />
+      <span className="dk-cover-label">
+        <small>연대별 발자취</small>
+        <b>{life.name}의 일기장</b>
+        <span>{life.birthYear}–{lastYear}</span>
+      </span>
+      <span className="dk-cover-meta">{pages.length}쪽 · 적은 일 {total}개</span>
+      <span className="dk-cover-cta">눌러서 펼치기 ▸</span>
+    </button>
   );
 }
 
-// 인생 지도 말풍선: 나이·연도 / 행복·건강·순자산(15세부터) / 그해 돈 내역 3개 / 그해 이야기 두 줄
-const TIP_RANK = ['death', 'alert', 'bad', 'ms', 'loss', 'big', 'gain', 'hist', 'woe', 'ms2', 'dec', 'warm', 'daily'];
-function MapTipText({ age, life, y, feed, le }) {
-  const year = life.birthYear + age;
-  if (!y) {
-    return <><b>{age}세 ({year}년)</b>{age === Math.floor(le) ? ' · 기대수명' : ''}</>;
-  }
-  const k = life.krwPerUsd;
-  // 그해 이야기 두 줄 (기록 색 순서로 중요한 것 2개, 없으면 일상 한 줄이라도)
-  //   11/23 동현님: 말풍선에 상태 지수만 나와 허전함
-  const rank = (e) => TIP_RANK.indexOf(feedKind(e));
-  const story = feed
-    .filter((e) => e.age === age && e.text && e.kind !== 'ledger' && e.kind !== 'note')
-    .map((e) => ({ e, r: rank(e) }))
-    .sort((a, b) => (a.r < 0 ? 99 : a.r) - (b.r < 0 ? 99 : b.r))
-    .slice(0, 2)
-    .map((x) => x.e.text);
-  const flow = (y.flow || []).slice(0, 3);
+function DiaryPage({ life, p, now, no }) {
+  return (
+    <article className={'dk-page' + (now ? ' now' : '')}>
+      <header className="dk-page-hd">
+        <b>{p.d === 0 ? '어린 시절' : `${p.from}대`}</b>
+        <span>{life.birthYear + p.from}–{life.birthYear + p.to}년 · {p.from}~{p.to}세</span>
+        {now && <em className="dk-page-stamp">지금</em>}
+      </header>
+      {p.items.length > 0 ? (
+        <ul className="dk-page-ev">
+          {p.items.map((e, idx) => {
+            const kind = feedKind(e);
+            return (
+              <li key={e.id ?? idx} className={'k-' + (NOW_TONE[kind] || 'plain') + (ARC_BIG.has(kind) ? ' big' : '')}>
+                <em>{e.age}세</em><span className="t"><span>{e.text}</span></span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="dk-page-empty">조용히 지나간 시기였다.</p>}
+      {p.more > 0 && <p className="dk-page-more">… 그 밖의 일 {p.more}개</p>}
+      {p.snap && (
+        <p className="dk-page-note" title={`${p.snap.age}세 무렵`}>
+          <span>그 무렵 나는</span>
+          체력 <b>{p.snap.hl}</b> · 기분 <b>{p.snap.h}</b>
+          {p.snap.age >= 15 && p.snap.nw != null && <> · 자산 <b>{won(p.snap.nw, life.krwPerUsd)}</b></>}
+        </p>
+      )}
+      <span className="dk-page-no" aria-hidden="true">{no}</span>
+    </article>
+  );
+}
+
+// 일기장 칸: 덮여 있으면 표지, 펼치면 한 쪽씩 (처음엔 지금 쓰는 쪽)
+function DiaryBox({ life, pages }) {
+  useDiaryFont();
+  const [open, setOpen] = useState(false);
+  const [at, setAt] = useState(null); // null = 마지막(지금) 쪽
+  const last = Math.max(0, pages.length - 1);
+  const i = Math.min(at ?? last, last);
+  const p = pages[i];
+  if (!open || !p) return <DiaryCover life={life} pages={pages} onOpen={() => { setAt(null); setOpen(true); }} />;
+  const nowD = pages[last].d;
+  return (
+    <section className="dk-book" aria-label={`${life.name}의 일기장`}>
+      <div className="dk-book-top">
+        <span className="dk-book-t">{life.name}의 일기장</span>
+        <button type="button" className="dk-book-close" onClick={() => setOpen(false)}>덮기</button>
+      </div>
+      <div key={i} className="dk-sheet">
+        <DiaryPage life={life} p={p} now={p.d === nowD && life.status !== 'ENDED'} no={i + 1} />
+      </div>
+      <div className="dk-book-nav">
+        <button type="button" disabled={i <= 0} onClick={() => setAt(i - 1)}>◀ 앞 장</button>
+        <span>{i + 1} / {pages.length}쪽</span>
+        <button type="button" disabled={i >= last} onClick={() => setAt(i + 1)}>뒤 장 ▶</button>
+      </div>
+    </section>
+  );
+}
+
+// 나라 · 시대 칸 (축약): 핵심 값 8개만 작은 칸으로 + 농업·공업·서비스업 종사는 한 줄 띠
+//   (우리 DB에 있는 값만, 없는 값은 뺌 · 나머지 통계는 엔딩 크레딧·추모관 쪽에서)
+const CTY_KEY = ['인구', '기대수명', '1인당 GDP', '합계출산율', '영아 사망률', '도시 거주', '대학 진학률', '실업률'];
+function countryRows(c) {
+  if (!c) return [];
+  const rows = [
+    ['인구', c.population != null ? koBig(c.population) + '명' : null],
+    ['기대수명', c.lifeExpectancy != null ? c.lifeExpectancy.toFixed(1) + '세' : null],
+    ['1인당 GDP', c.gdpPerCapita != null ? money(c.gdpPerCapita) : null],
+    ['합계출산율', c.tfr != null ? `${fix1(c.tfr)}명` : null],
+    ['영아 사망률', c.infantMortality != null ? `1,000명당 ${fix1(c.infantMortality)}` : null],
+    ['도시 거주', c.urbanRate != null ? fix1(c.urbanRate) + '%' : null],
+    ['대학 진학률', c.enrollUni != null ? fix1(c.enrollUni) + '%' : null],
+    ['실업률', c.unemploymentRate != null ? fix1(c.unemploymentRate) + '%' : null],
+  ];
+  return rows.filter((r) => r[1] != null && CTY_KEY.includes(r[0]));
+}
+const JOB_SHARE = [['agriRate', '농업', 'var(--green)'], ['industryRate', '공업', 'var(--blue)'], ['serviceRate', '서비스', 'var(--yellow)']];
+function CountryBoard({ c }) {
+  const rows = countryRows(c);
+  const jobs = c ? JOB_SHARE.filter(([k]) => c[k] != null) : [];
+  const jobSum = jobs.reduce((t, [k]) => t + c[k], 0) || 1;
+  if (!rows.length && !jobs.length) return <p className="pp-sub">이 시대 통계를 불러오는 중이에요.</p>;
   return (
     <>
-      <b>{age}세 · {year}년</b><br />
-      행복 {y.h} · 건강 {y.hl}{age >= 15 && y.nw != null ? ` · 순자산 ${won(y.nw, k)}` : ''}
-      {flow.length > 0 && (<><br />{flow.map((m) => `${m.label} ${won(m.amount, k, true)}`).join(' · ')}</>)}
-      {story.map((t, i) => (<span key={i}><br />· {t.length > 90 ? t.slice(0, 90) + '…' : t}</span>))}
+      <dl className="dk-cty">
+        {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+      </dl>
+      {jobs.length > 0 && (
+        <div className="dk-cty-jobs">
+          <span className="lb">일하는 분야</span>
+          <span className="strip" aria-hidden="true">
+            {jobs.map(([k, , col]) => <i key={k} style={{ width: (c[k] / jobSum) * 100 + '%', background: col }} />)}
+          </span>
+          <span className="lg">
+            {jobs.map(([k, name, col]) => <span key={k}><i style={{ background: col }} />{name} {fix1(c[k])}%</span>)}
+          </span>
+        </div>
+      )}
     </>
   );
 }
 
-// 나라 패널 줄 (우리 DB에 있는 값만, 값이 없는 줄은 뺌)
-function countryRows(c) {
-  if (!c) return [];
-  const rows = [
-    ['연간 출생아', c.births != null ? koBig(c.births) + '명' : null],
-    ['인구', c.population != null ? koBig(c.population) + '명' : null],
-    ['기대수명', c.lifeExpectancy != null ? c.lifeExpectancy.toFixed(1) + '세' : null],
-    ['영아 사망률', c.infantMortality != null ? `1,000명당 ${fix1(c.infantMortality)}` : null],
-    ['5세 미만 사망률', c.u5Mortality != null ? `1,000명당 ${fix1(c.u5Mortality)}` : null],
-    ['1인당 GDP', c.gdpPerCapita != null ? money(c.gdpPerCapita) : null],
-    ['도시 거주', c.urbanRate != null ? fix1(c.urbanRate) + '%' : null],
-    ['농업 종사', c.agriRate != null ? fix1(c.agriRate) + '%' : null],
-    ['공업 종사', c.industryRate != null ? fix1(c.industryRate) + '%' : null],
-    ['서비스업 종사', c.serviceRate != null ? fix1(c.serviceRate) + '%' : null],
-    ['초등 진학률', c.enrollElem != null ? fix1(c.enrollElem) + '%' : null],
-    ['중등 진학률', c.enrollMiddle != null ? fix1(c.enrollMiddle) + '%' : null],
-    ['고등 진학률', c.enrollHigh != null ? fix1(c.enrollHigh) + '%' : null],
-    ['대학 진학률', c.enrollUni != null ? fix1(c.enrollUni) + '%' : null],
-    ['합계출산율', c.tfr != null ? `${fix1(c.tfr)}명` : null],
-    ['출생 성비', c.sexRatioBirth != null ? `여아 100명당 남아 ${Math.round(c.sexRatioBirth * 100)}명` : null],
-    ['실업률', c.unemploymentRate != null ? fix1(c.unemploymentRate) + '%' : null],
-    ['순이민률', c.netMigrationRate != null ? `1,000명당 ${c.netMigrationRate > 0 ? '+' : ''}${fix1(c.netMigrationRate)}` : null],
-  ];
-  return rows.filter((r) => r[1] != null);
+// ───────── 살림 통장 (왼쪽 칸) ─────────
+//   맨 위 통장 카드: 순자산(우리 물가 기준 원화) · 국제 비교 $ · 지금 형편 · 지난 1년 변화
+//   연봉 칸(내 연봉 · 배우자 연봉, 월 · 국제 비교) → 소득 위치 막대(나라 · 아시아, 수저 다섯 색 위에 내 자리)
+//   → 재산 구성(현금·투자 / 내 집 / 탈것) → 지난 1년 들고 난 돈(막대 길이 = 금액) → 내 물건 · 주로 다니는 곳
+function RankBar({ label, p }) {
+  if (p == null) return null;
+  const at = Math.max(2, Math.min(98, p * 100));
+  return (
+    <div className="dk-wl-rank">
+      <span className="dk-wl-rank-l"><span>{label}</span><b>{rankStr(p)}</b></span>
+      <span className="dk-wl-rank-bar" aria-hidden="true"><i style={{ left: at + '%' }} /></span>
+    </div>
+  );
 }
 
-// 살림: 순자산 · 소득(한국 체감, 국제 비교 $(구매력 기준), 월) · 배우자 소득 · 소득 위치 · 지난 1년 순자산 내역 · 재산 합계 · 내 물건 · 주로 다니는 곳
-function MoneyPanel({ life, year, countryName }) {
+function FlowRows({ rows, k }) {
+  const max = Math.max(1, ...rows.map((m) => Math.abs(m.amount)));
+  return (
+    <ul className="dk-wl-flow">
+      {rows.map((m) => (
+        <li key={m.label} className={m.amount < 0 ? 'neg' : 'pos'}>
+          <span className="l" title={m.label}>{m.label}</span>
+          <span className="bar" aria-hidden="true"><i style={{ width: Math.max(4, (Math.abs(m.amount) / max) * 100) + '%' }} /></span>
+          <span className="v">{won(m.amount, k, m.sign !== false)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Wallet({ life, year, countryName }) {
   const k = life.krwPerUsd;
   const kid = life.currentAge < 18;
-  const flow = life.moneyFlow || [];
-  const cRank = rankStr(life.incomeRankCountry);
-  const aRank = rankStr(life.incomeRankAsia);
+  const flow = (life.moneyFlow || []).slice(0, 8);
+  const house = life.houseValue || 0;
+  const car = life.carValue || 0;
+  const cash = (life.assets || 0) - house;
+  const rate = life.houseRate;
+  const status = kid ? '부모님과 함께 지내요'
+    : life.assets < 0 ? '갚아야 할 빚이 남아 있어요'
+      : house ? '내 집 시세 포함' : '모아 둔 돈';
+  const worth = [
+    { label: cash < 0 ? '빚 (집 대출 등)' : '현금·예금·투자', amount: cash, sign: false },
+    house > 0 ? { label: `내 집 시세${rate != null ? ` ${rate < 0 ? '▼' : '▲'}${Math.abs(rate * 100).toFixed(1)}%` : ''}`, amount: house, sign: false } : null,
+    car > 0 ? { label: '탈것 (중고 시세)', amount: car, sign: false } : null,
+  ].filter(Boolean);
   return (
-    <div className="pp-money2">
-      <div className="pp-mrow">
-        <small>순자산 <em>한국 체감</em></small>
-        <b className={life.assets < 0 ? 'neg' : ''}>{won(life.assets, k)}</b>
-        <small title={PPP_TIP}>국제 비교 {ppp(life.assets, k)} · {kid ? '아직 부모님 집에서 지내요' : life.assets < 0 ? '빚이 있어요' : life.houseValue ? '내 집 시세 포함' : '모아 둔 돈'}</small>
+    <div className="dk-wl">
+      <div className={'dk-wl-card' + (life.assets < 0 ? ' debt' : '')}>
+        <div className="dk-wl-card-top">
+          <span className="dk-wl-brand"><DockIcon name="money" />살림 통장</span>
+          <span className="dk-wl-ic" aria-hidden="true" />
+        </div>
+        <span className="dk-wl-lb">{life.assets < 0 ? '남은 빚' : '순자산'}</span>
+        <b className="dk-wl-v">{won(life.assets, k)}</b>
+        <div className="dk-wl-card-foot">
+          <span title={PPP_TIP}>국제 비교 {ppp(life.assets, k)} · {status}</span>
+          {!kid && life.moneyDelta != null && (
+            <em key={life.currentAge} className={life.moneyDelta < 0 ? 'neg' : 'pos'}>1년 {won(life.moneyDelta, k, true)}</em>
+          )}
+        </div>
       </div>
-      <WorthBox life={life} k={k} />
-      {life.income > 0 && (
-        <div className="pp-mrow">
-          <small>{life.jobStatus === 'RETIRED' ? '연금 (한 해)' : '내 소득 (연봉)'} <em>한국 체감</em></small>
-          <b>{won(life.income, k)}</b>
-          <small title={PPP_TIP}>국제 비교 {ppp(life.income, k)} · 월 {won(life.income / 12, k)}</small>
+
+      {(life.income > 0 || life.spouseIncome > 0) && (
+        <div className="dk-wl-inc">
+          {life.income > 0 && (
+            <div>
+              <small>{life.jobStatus === 'RETIRED' ? '한 해 연금' : '내 연봉'}</small>
+              <b>{won(life.income, k)}</b>
+              <small title={PPP_TIP}>월 {won(life.income / 12, k)} · {ppp(life.income, k)}</small>
+            </div>
+          )}
+          {life.spouseIncome > 0 && (
+            <div>
+              <small>배우자 연봉</small>
+              <b>{won(life.spouseIncome, k)}</b>
+              <small title={PPP_TIP}>월 {won(life.spouseIncome / 12, k)} · {ppp(life.spouseIncome, k)}</small>
+            </div>
+          )}
         </div>
       )}
-      {life.spouseIncome > 0 && (
-        <div className="pp-mrow">
-          <small>배우자 소득 <em>한국 체감</em></small>
-          <b>{won(life.spouseIncome, k)}</b>
-          <small title={PPP_TIP}>국제 비교 {ppp(life.spouseIncome, k)} · 월 {won(life.spouseIncome / 12, k)}</small>
+
+      {life.incomeRankCountry != null && (
+        <div className="dk-wl-sec" title="내 연봉을 같은 나라·아시아 사람들과 견준 위치예요">
+          <h4>소득 위치</h4>
+          <RankBar label={countryName} p={life.incomeRankCountry} />
+          <RankBar label="아시아" p={life.incomeRankAsia} />
         </div>
       )}
-      {cRank && (
-        <p className="pp-rank" title="내 소득(연봉)을 그 나라 사람들과 견준 위치예요">소득 위치: {countryName} <b>{cRank}</b>{aRank && <> · 아시아 <b>{aRank}</b></>}</p>
-      )}
-      {!kid && life.moneyDelta != null && (
-        <div className="pp-flow">
-          <div className="hd">지난 1년 순자산 <b className={life.moneyDelta < 0 ? 'neg' : 'pos'}>{won(life.moneyDelta, k, true)}</b></div>
-          <ul>
-            {flow.slice(0, 8).map((m) => (
-              <li key={m.label}><span>{m.label}</span><span className={m.amount < 0 ? 'neg' : 'pos'}>{won(m.amount, k, true)}</span></li>
-            ))}
-          </ul>
+
+      {(house > 0 || car > 0) && (
+        <div className="dk-wl-sec">
+          <h4>재산 구성<b>{won(cash + house + car, k)}</b></h4>
+          <FlowRows rows={worth} k={k} />
         </div>
       )}
-      <dl className="pp-own">
-        <dt>내 물건</dt><dd>{belongings(life, year)}</dd>
-        <dt>주로 다니는 곳</dt><dd>{commute(life, year)}</dd>
+
+      {!kid && flow.length > 0 && (
+        <div className="dk-wl-sec">
+          <h4>지난 1년 들고 난 돈{life.moneyDelta != null && <b className={life.moneyDelta < 0 ? 'neg' : 'pos'}>{won(life.moneyDelta, k, true)}</b>}</h4>
+          <FlowRows rows={flow} k={k} />
+        </div>
+      )}
+
+      <dl className="dk-wl-meta">
+        <div><dt><HxIcon name="bag" />내 물건</dt><dd>{belongings(life, year)}</dd></div>
+        <div><dt><HxIcon name="skip" />주로 다니는 곳</dt><dd>{commute(life, year)}</dd></div>
       </dl>
     </div>
   );
 }
 
-// 재산 합계 (11/20): 현금·투자 + 내 집 시세 + 탈것 중고 시세 = 총계
-//   순자산(assets)에는 내 집 시세가 이미 들어 있고, 자동차·오토바이는 산 값을 써서 빠져 있어요
-function WorthBox({ life, k }) {
-  const house = life.houseValue || 0;
-  const car = life.carValue || 0;
-  if (!house && !car) return null;
-  const money = (life.assets || 0) - house;
-  const rate = life.houseRate;
+// 타고난 특성 (신원 기록 아랫단): 기질 + 특성마다 '이름 Lv · 지금 효과' 칩
+function TraitChips({ data, age }) {
+  const list = data?.traits || [];
+  const any = list.some((t) => (t.effect || 0) !== 0);
   return (
-    <div className="pp-worth">
-      <div className="hd">재산 합계</div>
+    <div className="dk-pass-tr">
+      <span className="dk-pass-tr-h">타고난 특성</span>
       <ul>
-        <li><span>{money < 0 ? '빚 (집 대출 등)' : '현금·예금·투자'}</span><span className={money < 0 ? 'neg' : ''}>{won(money, k)}</span></li>
-        {house > 0 && (
-          <li>
-            <span>내 집 시세{rate != null && <em className={rate < 0 ? 'neg' : 'pos'}> {rate < 0 ? '▼' : '▲'}{Math.abs(rate * 100).toFixed(1)}%</em>}</span>
-            <span>{won(house, k)}</span>
-          </li>
-        )}
-        {car > 0 && <li><span>탈것 (중고 시세)</span><span>{won(car, k)}</span></li>}
+        <li className="tmp">
+          <span aria-hidden="true">🌱</span>
+          <b>{data?.temper ? `${data.temper} 아이` : age < 3 ? '기질은 두 살 무렵 정해져요' : '기질 정해지지 않음'}</b>
+        </li>
+        {list.map((t) => {
+          const v = TRAIT_VIEW[t.traitId] || { label: t.traitId, icon: '•' };
+          const line = traitLine(t);
+          return (
+            <li key={t.traitId} className={line.on ? 'on' : ''} title={line.text}>
+              <span aria-hidden="true">{v.icon}</span>
+              <b>{v.label}<small>Lv.{t.level}</small></b>
+              <em>{line.text}</em>
+            </li>
+          );
+        })}
       </ul>
-      <div className="tot"><span>총계</span><b className={money + house + car < 0 ? 'neg' : ''}>{won(money + house + car, k)}</b></div>
+      {list.length > 0 && !any && <p>회원은 마이페이지에서 특성을 키우면 다음 인생부터 적용돼요.</p>}
     </div>
   );
 }
@@ -1495,90 +1618,200 @@ const HOBBY_NAME = {
 };
 const SVC_KIND = { A: '육군', N: '해군', F: '공군', S: '보충역' };
 
-// 자녀가 많으면 (4명부터) 한 줄로 모음: '6명 · 아들 3 · 딸 3' + 아랫줄 '이름 나이 · …' (11/23 동현님: 줄줄이 나와 징그러움)
-//   life.family 자체는 그대로 둠 (마을 그림 homeFamily 가 아들·딸 줄을 씀)
+// ───────── 내 곁의 가족: 세대별 계보 (부모 → 나와 같은 세대 → 자녀) ─────────
+//   한 사람 = 픽셀 얼굴(마을과 같은 Figure) + 호칭 + 이름·나이 + 하는 일 + 사이
+//   떠나신 분은 얼굴을 흑백으로, 자녀가 4명 이상이면 한 칸에 모음 (11/23 동현님: 줄줄이 나와 징그러움)
 const KIDS_FOLD = 4;
 const callOf = (full) => {
   if (!full) return '';
   if (full.includes(' ')) return full.split(' ')[0];
   return full.length >= 3 ? full.slice(1) : full; // 붙여 쓰는 한·중 이름은 성을 뺌
 };
-const foldKids = (fam) => {
-  const kids = fam.filter((m) => m.role === '아들' || m.role === '딸');
-  if (kids.length < KIDS_FOLD) return fam;
-  const alive = kids.filter((m) => m.alive);
-  const sons = kids.filter((m) => m.role === '아들').length;
-  const gone = kids.length - alive.length;
-  const row = {
-    role: '자녀',
-    alive: true,
-    info: `${kids.length}명 · 아들 ${sons} · 딸 ${kids.length - sons}` + (gone ? ` · 먼저 떠난 아이 ${gone}명` : ''),
-    job: alive.map((m) => `${callOf(m.name)}${m.age != null ? ' ' + m.age + '세' : ''}`).join(' · '),
-  };
-  const at = fam.indexOf(kids[0]);
-  const rest = fam.filter((m) => m.role !== '아들' && m.role !== '딸');
-  rest.splice(Math.min(at, rest.length), 0, row);
-  return rest;
-};
+// 형제자매 줄 (엔진: '큰누나 12세 · 둘째 누나 9세 · 남동생 3세 · 1명은 집을 떠남')
+const SIB_TOK = /((?:큰 ?|[가-힣]+째 )?(형|오빠|누나|언니|남동생|여동생)) (\d+)세/g;
+const SIB_SEX = { 형: 'M', 오빠: 'M', 남동생: 'M', 누나: 'F', 언니: 'F', 여동생: 'F' };
+const parseSibs = (text) => [...(text || '').matchAll(SIB_TOK)].map(([, label, w, n]) => ({ label, gender: SIB_SEX[w], age: Number(n) }));
+// 사이 → 점 색 (가까운 사이 초록 · 서먹한 사이 주황 · 나머지 회색)
+const bondTone = (b) => (!b ? '' : /가까|각별|살가/.test(b) ? ' near' : /서먹|소원|멀어|틀어/.test(b) ? ' far' : '');
 
-function FamilyRows({ life, countryName, stageText }) {
-  const fam = life.family ? foldKids(life.family) : life.family;
-  const owned = life.currentAge >= 6 ? ownNames(life) : [];
-  // 반려동물 (엔진 OWNS 의 PET-종류-이름-들인나이-수명)
-  const petTok = (life.owns || '').split(',').map((x) => x.trim().split('-')).find((p) => p.length === 5 && p[0] === 'PET');
-  const pet = petTok ? { kind: petTok[1], name: petTok[2], at: Number(petTok[3]) } : null;
-  // 취미 (HOB-코드) · 병역 (SVC-ON-전역나이-종류-개월 / SVC-DONE / SVC-EX)
+function Kin({ role, name, age, sub, bond, alive = true, gender, me, look, small, seed, pet }) {
+  const lk = look || (seed != null ? familyLook({ seed, gender, age: age ?? 30 }) : lookOf({ gender, age: age ?? 30, soft: true }));
+  return (
+    <li className={'dk-kin' + (alive ? '' : ' gone') + (me ? ' me' : '') + (small ? ' sm' : '')}>
+      <span className={'dk-kin-face' + (pet ? ' pet' : '')}>{pet ? <PetFace pet={pet} /> : <Figure look={lk} />}</span>
+      <span className="dk-kin-role">{role}</span>
+      <span className="dk-kin-nm">
+        {name && <b>{name}</b>}
+        {age != null && <span>{age}세</span>}
+      </span>
+      {sub && <span className="dk-kin-sub">{sub}</span>}
+      {!alive && <em className="dk-kin-gone">별세</em>}
+      {alive && bond && <span className={'dk-kin-bond' + bondTone(bond)}><i aria-hidden="true" />{bond}</span>}
+    </li>
+  );
+}
+
+function FamilyTree({ life, look }) {
+  const fam = life.family || [];
+  const byRole = (r) => fam.filter((m) => m.role === r);
+  const parents = fam.filter((m) => m.role === '어머니' || m.role === '아버지');
+  const spouse = byRole('배우자')[0];
+  const sibRow = byRole('형제자매')[0];
+  const sibs = parseSibs(sibRow?.info || sibRow?.job);
+  const sibMore = (sibRow?.info || '').match(/외 (\d+)명/);
+  const sibLeft = (sibRow?.info || '').match(/(모두 집을 떠남|\d+명은 집을 떠남)/);
+  const kids = fam.filter((m) => m.role === '아들' || m.role === '딸');
+  const grand = byRole('손주')[0];
+  const friends = byRole('친구');
+  // 반려동물 (엔진 OWNS 의 PET-종류-이름-들인나이-수명) · 취미 (HOB-코드) · 병역 (SVC-ON-전역나이-종류-개월 / SVC-DONE / SVC-EX)
   const toks = (life.owns || '').split(',').map((x) => x.trim());
+  const petTok = toks.map((x) => x.split('-')).find((p) => p.length === 5 && p[0] === 'PET');
+  const pet = petTok ? { kind: petTok[1], name: petTok[2], at: Number(petTok[3]) } : null;
   const hob = HOBBY_NAME[(toks.find((x) => x.startsWith('HOB-')) || '').slice(4)];
   const svc = toks.find((x) => x.startsWith('SVC-'));
   const svcP = svc ? svc.split('-') : null;
   const svcText = !svcP ? null : svcP[1] === 'ON'
     ? `복무 중 (${SVC_KIND[svcP[3]] || '현역'} · ${svcP[4]}개월)` : svcP[1] === 'DONE' ? '마침' : '면제';
+  const kidsAlive = kids.filter((m) => m.alive);
+  const base = life.lifeId ?? life.name ?? ''; // 마을(homeFamily)과 같은 생김새 seed
+  // 친구 이름 (엔진: '이름, 이름' 또는 '아직 연락이 닿는 옛 친구 2명 · 이름, 이름')
+  const friendRow = friends[0];
+  const friendNames = friendRow?.alive && friendRow.info ? friendRow.info.split(' · ').pop().split(',').map((x) => x.trim()).filter(Boolean) : [];
+  const friendNote = friendRow ? (friendRow.alive ? (friendRow.info?.includes(' · ') ? friendRow.info.split(' · ')[0] : null) : friendRow.info) : null;
+  const sons = kids.filter((m) => m.role === '아들').length;
+
+  // 예전 응답(가족 목록 없음): 부모 · 배우자 · 자녀 여부만
+  if (!fam.length) {
+    return (
+      <ul className="dk-kin-plain">
+        <li><span>부모님</span><b>{life.parentAlive === 'N' ? '세상을 떠나심' : '살아 계심'}</b></li>
+        <li><span>배우자</span><b>{life.marriedYn === 'Y' ? '있음' : '없음'}</b></li>
+        <li><span>자녀</span><b>{life.childCount > 0 ? life.childCount + '명' : '없음'}</b></li>
+      </ul>
+    );
+  }
+
   return (
-    <div className="pp-fam">
-      {fam?.length ? fam.map((m, i) => {
-        const head = [m.name, m.alive && m.age != null ? `${m.age}세` : null, m.info].filter(Boolean).join(' · ');
-        return (
-          <div key={m.role + i} className={'row' + (m.alive ? '' : ' gone')}>
-            <span>{m.role}</span>
-            <span>
-              {head}
-              {m.alive && m.bond && <small className="bond"> · {m.bond}</small>}
-              {m.job && <small className="pwork">{m.job}</small>}
-            </span>
-          </div>
-        );
-      }) : (
-        <>
-          <div className="row"><span>부모님</span><span>{life.parentAlive === 'N' ? '세상을 떠나심' : '살아 계심'}</span></div>
-          <div className="row"><span>배우자</span><span>{life.marriedYn === 'Y' ? '있음' : '없음'}</span></div>
-          <div className="row"><span>자녀</span><span>{life.childCount > 0 ? life.childCount + '명' : '없음'}</span></div>
-        </>
+    <div className="dk-tree">
+      {parents.length > 0 && (
+        <div className="dk-gen">
+          <span className="dk-gen-l">부모</span>
+          <ul className="dk-gen-row">
+            {parents.map((m) => (
+              <Kin key={m.role} role={m.role} name={m.name} age={m.age} sub={m.job} bond={m.bond} alive={m.alive}
+                gender={m.role === '어머니' ? 'F' : 'M'} seed={`${base}|${m.role === '어머니' ? 'mom' : 'dad'}`} />
+            ))}
+          </ul>
+        </div>
       )}
-      {pet && (
-        <div className="row"><span>반려동물</span><span>{pet.name} · {PET_WORD[pet.kind] || '반려동물'} · 함께한 지 {Math.max(0, life.currentAge - pet.at)}년</span></div>
+
+      <div className="dk-gen">
+        <span className="dk-gen-l">나의 세대</span>
+        <ul className="dk-gen-row">
+          <Kin role="나" name={life.name} age={life.currentAge} sub={jobText(life)} look={look} me />
+          {spouse && (
+            <Kin role={life.gender === 'M' ? '아내' : '남편'} name={spouse.name} age={spouse.age} sub={spouse.job} bond={spouse.bond}
+              alive={spouse.alive} gender={life.gender === 'M' ? 'F' : 'M'} seed={`${base}|spouse${spouse.name ? '|' + spouse.name : ''}`} />
+          )}
+          {sibs.map((s, i) => (
+            <Kin key={'s' + i} role={s.label} age={s.age} gender={s.gender} small bond={i === 0 ? sibRow?.bond : null} seed={`${base}|sib${i}`} />
+          ))}
+        </ul>
+        {(sibMore || sibLeft || (sibRow && !sibs.length)) && (
+          <p className="dk-gen-note">
+            {sibRow && !sibs.length ? '형제자매 없음' : [sibMore ? `형제자매 ${sibMore[1]}명 더` : null, sibLeft ? sibLeft[1] : null].filter(Boolean).join(' · ')}
+          </p>
+        )}
+      </div>
+
+      {kids.length > 0 && (
+        <div className="dk-gen">
+          <span className="dk-gen-l">자녀</span>
+          {kids.length < KIDS_FOLD ? (
+            <ul className="dk-gen-row">
+              {kids.map((m, i) => (
+                <Kin key={m.role + i} role={m.role} name={m.name} age={m.age} sub={m.job || m.info} bond={m.bond} alive={m.alive}
+                  gender={m.role === '아들' ? 'M' : 'F'} seed={`${base}|kid${i}`} />
+              ))}
+            </ul>
+          ) : (
+            <div className="dk-kids">
+              <span className="dk-kids-faces" aria-hidden="true">
+                {kids.slice(0, 6).map((m, i) => (
+                  <span key={i} className={'dk-kin-face' + (m.alive ? '' : ' gone')}>
+                    <Figure look={familyLook({ seed: `${base}|kid${i}`, gender: m.role === '아들' ? 'M' : 'F', age: m.age ?? 8 })} />
+                  </span>
+                ))}
+              </span>
+              <span className="dk-kids-t">
+                <b>{kids.length}명 · 아들 {sons} · 딸 {kids.length - sons}</b>
+                <small>{kidsAlive.map((m) => `${callOf(m.name)}${m.age != null ? ' ' + m.age + '세' : ''}`).join(' · ')}</small>
+                {kids.length > kidsAlive.length && <small className="dk-kids-gone">먼저 떠난 아이 {kids.length - kidsAlive.length}명</small>}
+              </span>
+            </div>
+          )}
+          {grand && <p className="dk-gen-note">손주 · {[grand.info, grand.job].filter(Boolean).join(' · ')}</p>}
+        </div>
       )}
-      {hob && <div className="row"><span>취미</span><span>{hob}</span></div>}
-      {svcText && <div className="row"><span>병역</span><span>{svcText}</span></div>}
-      {owned.length > 0 && <div className="row"><span>내 물건</span><span>{owned.join(', ')}</span></div>}
-      <div className="row"><span>사는 곳</span><span>{countryName}{life.birthCountry !== life.currentCountry ? ' (이민)' : ''}</span></div>
-      <div className="row"><span>지금 시기</span><span>{stageText || '아기'}</span></div>
+
+      {(friendNames.length > 0 || friendNote || pet) && (
+        <div className="dk-gen">
+          <span className="dk-gen-l">친구 · 반려</span>
+          <ul className="dk-gen-row">
+            {friendNames.slice(0, 6).map((nm, i) => (
+              <Kin key={'f' + nm} role="친구" name={nm} small gender={life.gender} age={life.currentAge}
+                seed={`${base}|friend|${nm}`} bond={i === 0 ? friendRow?.bond : null} />
+            ))}
+            {pet && (
+              <Kin role={PET_WORD[pet.kind] || '반려동물'} name={pet.name} small pet={pet}
+                sub={`${Math.max(0, life.currentAge - pet.at)}년째 함께`} />
+            )}
+          </ul>
+          {(friendNote || friendNames.length > 6) && (
+            <p className="dk-gen-note">{[friendNote, friendNames.length > 6 ? `친구 ${friendNames.length - 6}명 더` : null].filter(Boolean).join(' · ')}</p>
+          )}
+        </div>
+      )}
+
+      {(hob || svcText) && (
+        <ul className="dk-life-tags">
+          {hob && <li><span>취미</span><b>{hob}</b></li>}
+          {svcText && <li><span>병역</span><b>{svcText}</b></li>}
+        </ul>
+      )}
     </div>
   );
+}
+
+// 반려동물 얼굴 칸: 강아지·고양이는 마을과 같은 픽셀 그림, 햄스터·토끼·앵무새·물고기는 그림 문자
+const PET_EMOJI = { h: '🐹', r: '🐰', b: '🦜', f: '🐟' };
+function PetFace({ pet }) {
+  if (pet.kind === 'd' || pet.kind === 'c') return <Pet kind={pet.kind} name={pet.name} />;
+  return <span className="dk-pet-emoji" aria-hidden="true">{PET_EMOJI[pet.kind] || '🐾'}</span>;
 }
 
 // 신원 기록 뒤 무늬 (여권처럼 겹친 물결선)
 function Guilloche() {
   const paths = [];
-  for (let i = 0; i < 12; i++) {
-    const y = 20 + i * 14;
-    const a = 10 + (i % 4) * 3;
+  for (let i = 0; i < 14; i++) {
+    const y = 14 + i * 14;
+    const a = 8 + (i % 4) * 4;
     paths.push(<path key={i} d={`M0 ${y} C 60 ${y - a}, 120 ${y + a}, 180 ${y} S 300 ${y - a}, 360 ${y}`} />);
   }
-  return <svg className="pp-guilloche" viewBox="0 0 360 200" preserveAspectRatio="none" aria-hidden="true">{paths}</svg>;
+  return <svg className="dk-guilloche" viewBox="0 0 360 210" preserveAspectRatio="none" aria-hidden="true">{paths}</svg>;
 }
 
-// 신원 기록 사진 자리: 픽셀 얼굴 (나이대에 따라 머리색, 성별에 따라 머리 길이)
+// 신원 기록 사진 (테이프로 붙인 폴라로이드): 마을 속 내 캐릭터를 그대로 (탈것은 뺌), 아래 여백에 나이
+function Portrait({ look, cap }) {
+  return (
+    <div className="dk-polaroid" aria-hidden="true">
+      <span className="dk-tape" />
+      <div className="dk-photo"><Figure look={look} /></div>
+      <span className="dk-polaroid-cap">{cap}</span>
+    </div>
+  );
+}
+
 // 신원 기록 등급 (카드 테두리·띠 색): 수저와 같은 5단계 색
 //   18세까지: 집안 형편(wealthClass) 수저 / 19세부터: '상위 N%' 글자, 색은 나라 안 순위 20%씩 → 흙·동·은·금·다이아 색
 //   소득이 없으면 회색. 은퇴했으면 마지막으로 벌던 등급을 흐리게 (새로고침하면 기억이 없어 회색)
@@ -1617,46 +1850,65 @@ function StatIcon({ name, color }) {
   );
 }
 
-// 신원 기록 사진(테이프로 붙인 폴라로이드): 마을 속 내 캐릭터(Figure)를 그대로 써서 옷·머리·모자까지 똑같이 (가슴 위만 보이게 자름, 탈것은 제외)
-function Portrait({ gender, age, costume }) {
-  const faceWear = costume && typeof costume === 'object' ? { ...costume, ride: null } : costume;
+// ───────── 컨디션 한 칸 (왼쪽 '컨디션' 칸): 작은 원 눈금 + 숫자 + 이름, 해가 바뀌면 변화량이 떠오름 ─────────
+const HS_R = 17;
+const HS_C = 2 * Math.PI * HS_R;
+function HudStat({ k, label, color, desc, v, before, age }) {
+  const diff = before == null ? null : v - before;
   return (
-    <div className="pp-polaroid" aria-hidden="true">
-      <span className="pp-tape" />
-      <div className="pp-photo"><Figure look={lookOf({ gender, age, costume: faceWear })} /></div>
-      <span className="pp-polaroid-cap">{age}세</span>
-    </div>
+    <span className={'dk-st' + (v <= 20 ? ' low' : '')} style={{ '--c': color }}
+      role="meter" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}
+      title={`${label} ${v} · ${desc}${diff ? ` (작년보다 ${diff > 0 ? '+' : ''}${diff})` : ''}`}>
+      <span className="dk-st-ring">
+        <svg viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r={HS_R} className="dk-st-track" />
+          <circle cx="22" cy="22" r={HS_R} className="dk-st-val" transform="rotate(-90 22 22)"
+            strokeDasharray={`${((v / 100) * HS_C).toFixed(1)} ${HS_C.toFixed(1)}`} />
+        </svg>
+        <b>{v}</b>
+        {diff ? <em key={age} className={'dk-st-pop ' + (diff > 0 ? 'up' : 'dn')} aria-hidden="true">{diff > 0 ? '+' : ''}{diff}</em> : null}
+      </span>
+      <span className="dk-st-l"><StatIcon name={k} color={color} />{label}</span>
+    </span>
   );
 }
 
-// 생존 곡선 그림
-function SurvivalChart({ curve, age, ended }) {
-  const W = 300;
-  const H = 150;
-  const L = 30;
-  const B = 130;
-  const X = (a) => L + (a / 100) * (W - L - 6);
-  const Y = (p) => B - p * (B - 10);
-  let d = '';
-  for (let a = 0; a <= 100; a++) d += (a ? 'L' : 'M') + X(a).toFixed(1) + ' ' + Y(curve[a]).toFixed(1);
-  const cur = Math.min(100, age);
-  const p = curve[cur];
+// ───────── 진행 툴바 · 상점 버튼 아이콘 (단색 선 SVG) ─────────
+const HX_ICON = {
+  play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke="none" />,
+  pause: <><rect x="6.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor" stroke="none" /><rect x="13.5" y="5.5" width="4" height="13" rx="1.2" fill="currentColor" stroke="none" /></>,
+  skip: <><path d="M5 6l7 6-7 6z" /><path d="M12 6l7 6-7 6z" /></>,
+  auto: <><rect x="5" y="8" width="14" height="10" rx="3" /><path d="M12 4v4M9 13h.01M15 13h.01" /></>,
+  bag: <><path d="M5 8h14l-1 12H6z" /><path d="M9 8a3 3 0 0 1 6 0" /></>,
+  shirt: <path d="M8 4l-4 3 2 4 2-1v10h8V10l2 1 2-4-4-3a4 4 0 0 1-8 0z" />,
+  music: <><path d="M9 18V6l10-2v12" /><circle cx="6.5" cy="18" r="2.5" /><circle cx="16.5" cy="16" r="2.5" /></>,
+  trash: <><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" /></>,
+  exit: <><path d="M14 4h5v16h-5" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
+  clock: <><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></>,
+};
+function HxIcon({ name }) {
   return (
-    <div className="pp-chart">
-      <svg viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label={`${cur}세까지 같은 해 태어난 사람의 약 ${Math.round(p * 100)}%가 살아 있어요`}>
-        {[0, 0.25, 0.5, 0.75, 1].map((v) => (
-          <g key={v}>
-            <line x1={L} x2={W - 6} y1={Y(v)} y2={Y(v)} className="gl" />
-            <text x={L - 4} y={Y(v) + 3} textAnchor="end">{v * 100}%</text>
-          </g>
-        ))}
-        {[0, 20, 40, 60, 80, 100].map((a) => <text key={a} x={X(a)} y={H + 2} textAnchor="middle">{a}</text>)}
-        <path d={d} className="cv" />
-        <line x1={X(cur)} x2={X(cur)} y1={Y(0)} y2={Y(p)} className="now" />
-        <circle cx={X(cur)} cy={Y(p)} r="4" className={ended ? 'dot end' : 'dot'} />
-        <text x={Math.min(W - 60, X(cur) + 6)} y={Math.max(14, Y(p) - 8)} className="lab">{Math.round(p * 100)}% 생존</text>
-      </svg>
-    </div>
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {HX_ICON[name]}
+    </svg>
+  );
+}
+
+// ───────── 아래 정보 칸 머리 아이콘 (단색 선 SVG) ─────────
+const DOCK_ICON = {
+  profile: <><circle cx="12" cy="8" r="4" /><path d="M5 20c0-3.8 3.1-6 7-6s7 2.2 7 6" /></>,
+  family: <path d="M12 20s-7.5-4.6-7.5-10a4.2 4.2 0 0 1 7.5-2.6A4.2 4.2 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />,
+  peers: <><circle cx="9" cy="8.5" r="3" /><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5" /><circle cx="16.5" cy="9.5" r="2.4" /><path d="M16.5 14.5c2.2 0 4 1.5 4 4" /></>,
+  money: <><rect x="3" y="6" width="18" height="13" rx="3" /><path d="M16 12.5h5" /><circle cx="16.5" cy="12.5" r="1" /></>,
+  quests: <><path d="M5 4v16" /><path d="M5 5h12l-2.5 4L17 13H5" /></>,
+  traits: <path d="M12 3l2.4 5.6L20 11l-5.6 2.4L12 19l-2.4-5.6L4 11l5.6-2.4z" />,
+  world: <><circle cx="12" cy="12" r="9" /><path d="M3.6 9h16.8M3.6 15h16.8M12 3a13 13 0 0 1 0 18M12 3a13 13 0 0 0 0 18" /></>,
+};
+function DockIcon({ name }) {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {DOCK_ICON[name] || DOCK_ICON.profile}
+    </svg>
   );
 }
 

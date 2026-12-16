@@ -40,7 +40,7 @@ const isBigChoice = (c, event) => {
 // 효과 한 줄 (선택지 아래 작은 글씨)
 const effLine = (c) => {
   const out = [];
-  [['effHealth', '건강'], ['effHappiness', '행복'], ['effKnowledge', '지식'], ['effRelation', '관계']].forEach(([k, n]) => {
+  [['effHealth', '체력'], ['effHappiness', '기분'], ['effKnowledge', '역량'], ['effRelation', '인연']].forEach(([k, n]) => {
     const v = Math.round(c[k] || 0);
     if (v) out.push(`${n} ${v > 0 ? '+' : ''}${v}`);
   });
@@ -149,8 +149,8 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
   const meta = age != null ? `${age}세${year ? ' · ' + year + '년' : ''}` : undefined;
   const locked = busy || !!fate;
   let hint = '누르면 바로 결정되고, 되돌릴 수 없어요. 숫자 키로도 고를 수 있어요.';
-  if (fate) hint = '자동으로 골랐어요. 곧 결정돼요.';
-  else if (auto && stopped) hint = '이번 선택은 자동 결정을 멈췄어요. 직접 골라 주세요.';
+  if (fate) hint = '알아서 골랐어요. 곧 반영돼요.';
+  else if (auto && stopped) hint = '이번 창은 잠시 멈췄어요. 원하는 선택지를 눌러 주세요.';
 
   // 이름 짓기 단계: 고른 동물에게 이름을 지어 주고 결정
   if (naming != null) {
@@ -169,7 +169,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
           if (onChoose) onChoose(naming, nm || undefined);
         }}
         busy={busy}
-        hint="이름은 인생 기록과 가족 칸에 남아요."
+        hint="이름은 살아온 이야기와 가족 목록에 남아요."
         footer={(
           <label className="dec-name">
             <span>이름</span>
@@ -221,11 +221,11 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
               <small className="dec-will-h" style={{ display: 'block', marginTop: 4, fontSize: 12, color: 'var(--ink-light)' }}>적은 뒤 위에서 나눌 방법을 고르면 유언장이 완성돼요. ('법에 맡긴다'를 고르면 남기지 않아요)</small>
             </label>
           )}
-          {autoId == null && <button type="button" className="dec-fate-b" disabled={locked} onClick={leaveToFate}>자동으로 선택하기</button>}
+          {autoId == null && <button type="button" className="dec-fate-b" disabled={locked} onClick={leaveToFate}>이번만 맡기기</button>}
           {onAutoChange && (
             <label className="dec-fate-auto">
               <input type="checkbox" checked={auto} onChange={(e) => onAutoChange(e.target.checked)} />
-              앞으로 나오는 선택도 자동으로
+              앞으로도 알아서 고르기
             </label>
           )}
         </div>

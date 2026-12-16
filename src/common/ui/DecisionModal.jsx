@@ -6,7 +6,7 @@
 // - 숫자 키 1~9 로도 고를 수 있어요
 // - 꼭 골라야 하는 창이라 바깥을 눌러도 안 닫혀요
 // - auto={{ key, sec, onStop, onOff }}: 자동 결정 중 - key 칸을 미리 표시하고 sec 초 진행 막대,
-//   "잠시 후 'OO'로/으로 넘어가요 (받침에 맞춰) · 카드를 누르면 멈춰요" + [자동 결정 끄기]. 카드(버튼 밖)를 누르면 onStop
+//   "잠시 후 'OO'로/으로 넘어가요 (받침에 맞춰) · 카드를 누르면 멈춰요" + [자동 환승 끄기]. 카드(버튼 밖)를 누르면 onStop
 //   실제로 넘어가는 시간은 부모가 셈 (여기선 보여 주기만)
 import { useEffect } from 'react';
 import { ro } from '../../engine/play/lifeText'; // 12/14: '(으)로'가 그대로 보이던 것 → 받침에 맞춰
@@ -60,8 +60,8 @@ function DecisionModal({ open, label = '중대 결정', meta, title, text, fact,
             <>
               <div className="dec-autobar" aria-hidden="true"><i style={{ animationDuration: `${auto.sec}s` }} /></div>
               <div className="dec-autonote">
-                <span>잠시 후 {ro('‘' + (options.find((o) => o.key === auto.key)?.title || '') + '’')} 넘어가요 · 카드를 누르면 멈춰요</span>
-                {auto.onOff && <button type="button" className="dec-fate-b sm" onClick={auto.onOff}>자동 결정 끄기</button>}
+                <span>잠시 뒤 {ro('‘' + (options.find((o) => o.key === auto.key)?.title || '') + '’')} 진행해요 · 빈 곳을 누르면 직접 고를 수 있어요</span>
+                {auto.onOff && <button type="button" className="dec-fate-b sm" onClick={auto.onOff}>알아서 고르기 끄기</button>}
               </div>
             </>
           )}
