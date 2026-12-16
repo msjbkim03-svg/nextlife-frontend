@@ -8,11 +8,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { Client } from "@stomp/stompjs";
-import client from "../../api/api";
+import client, { getFreshToken } from "../../api/api";
 import { formatErrorMsg } from "../../utils/bannedMsg";
 
-const API_BASE = `https://dev1.nextlife.now`;
-const WS_URL = `wss://dev1.nextlife.now/ws`;
+const API_BASE = import.meta.env.VITE_API_URL || `https://dev1.nextlife.now`;
+const WS_URL = import.meta.env.VITE_WS_URL || `wss://dev1.nextlife.now/ws`;
 const PLACE_LIMIT = 10; // 장소별 대화 정원 (선착순 10명까지 채팅 가능, 11번째부터는 화면에 보이되 채팅만 제한)
 const BUBBLE_MS = 2000;
 const ERROR_MS = 3000;
@@ -71,6 +71,10 @@ function useChat(countryCode, me) {
     const stomp = new Client({
       brokerURL: WS_URL,
       reconnectDelay: 3000,
+      // 연결(재연결 포함) 직전에 Access 토큰이 만료됐으면 Refresh 로 새로 받아 둠 → 구독 확인에 새 토큰을 씀
+      beforeConnect: async () => {
+        await getFreshToken();
+      },
       onConnect: () => {
         // 듣기(구독) 때 내가 누군지 같이 보냄 → 서버가 "지금 이 나라에 사는 사람"인지 확인
         const t = localStorage.getItem("token");
@@ -140,7 +144,7 @@ function useChat(countryCode, me) {
   }, [countryCode]);
 
   // 입장·나이 변경·옷 갈아입기·로그인 전환(myId 변경) 시 서버에 내 정보 전송
-  // (토큰 자동 연장으로 token 문자열만 바뀔 때는 myId 가 같아서 불필요하게 다시 보내지 않음)
+  // (토큰을 새로 받아 token 문자열만 바뀔 때는 myId 가 같아서 불필요하게 다시 보내지 않음)
   const hair = me.costume?.hair || null;
   const top = me.costume?.top || null;
   const hat = me.costume?.hat || null;
@@ -149,17 +153,24 @@ function useChat(countryCode, me) {
     // 연결이 잠깐 끊긴 순간(connected 상태가 아직 true)에 보내면 stompjs 가 오류를 던져 게임 화면 전체가 꺼짐
     // → 실제로 연결돼 있을 때만 보내고, 그래도 실패하면 무시 (다시 연결되면 onConnect → connected 가 바뀌어 여기서 다시 보냄) (11/30)
     if (!connected || !stompRef.current?.connected) return;
-    const currentToken = localStorage.getItem("token");
-    try {
-      stompRef.current.publish({
-        destination: `/app/chat/${countryCode}/join`,
-        body: JSON.stringify({
-          token: currentToken, memberId: myId, guestToken: currentToken ? null : localStorage.getItem("guestToken"),
-          clientId: clientIdRef.current,
-          age: me.age, gender: me.gender, costume: { hair, top, hat, ride }, ...myPos.current,
-        }),
-      });
-    } catch { /* 연결이 끊기는 중이면 무시 */ }
+    let alive = true;
+    // Access 토큰(30분)이 만료됐으면 새로 받은 뒤 보냄 (만료된 토큰이면 서버가 회원으로 못 알아봄)
+    getFreshToken().then((currentToken) => {
+      if (!alive || !stompRef.current?.connected) return;
+      try {
+        stompRef.current.publish({
+          destination: `/app/chat/${countryCode}/join`,
+          body: JSON.stringify({
+            token: currentToken, memberId: myId, guestToken: currentToken ? null : localStorage.getItem("guestToken"),
+            clientId: clientIdRef.current,
+            age: me.age, gender: me.gender, costume: { hair, top, hat, ride }, ...myPos.current,
+          }),
+        });
+      } catch { /* 연결이 끊기는 중이면 무시 */ }
+    });
+    return () => {
+      alive = false;
+    };
   }, [connected, myId, countryCode, me.age, me.gender, hair, top, hat, ride]);
 
   useEffect(() => {
@@ -231,18 +242,23 @@ function useChat(countryCode, me) {
   }
   const count = sortedUnique.length;
 
-  const send = (content) => {
+  const send = async (content) => {
     if (atHome || placeFull) return;
     if (!stompRef.current?.connected) {
       setError("채팅 서버에 연결하는 중이에요. 잠깐 뒤에 다시 보내 주세요.");
       return;
     }
     setError("");
+    // 보내는 순간의 토큰을 씀 (Access 토큰이 30분이 지나 만료됐으면 Refresh 로 새로 받아서)
+    const currentToken = await getFreshToken();
+    if (!stompRef.current?.connected) {
+      setError("채팅 서버에 연결하는 중이에요. 잠깐 뒤에 다시 보내 주세요.");
+      return;
+    }
     try {
       stompRef.current.publish({
         destination: `/app/chat/${countryCode}`,
-        // 게임하는 동안 토큰이 자동 연장(New-Token)될 수 있어서 보내는 순간의 토큰을 새로 읽음
-        body: JSON.stringify({ token: localStorage.getItem("token"), content }),
+        body: JSON.stringify({ token: currentToken, content }),
       });
     } catch {
       setError("채팅 서버에 연결하는 중이에요. 잠깐 뒤에 다시 보내 주세요.");

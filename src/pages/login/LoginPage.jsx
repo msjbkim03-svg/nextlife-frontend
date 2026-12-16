@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import client from "../../api/api";
+import client, { logout, saveLogin as storeLogin } from "../../api/api";
 import Button from "../../common/ui/Button";
 import { formatPhone } from "../../utils/phone";
 import { formatErrorMsg } from "../../utils/bannedMsg";
@@ -62,12 +62,23 @@ function LoginPage() {
     if (localStorage.getItem("token")) navi("/", { replace: true });
   }, [navi]);
 
-  // 로그인 정보 저장 (헤더에 보여 줄 닉네임, 관리자 메뉴용 권한도)
+  // 로그인 정보 저장 (헤더에 보여 줄 닉네임, 관리자 메뉴용 권한, 로그인 최종 만료 시각도)
+  // ※ Refresh 토큰은 서버가 HttpOnly 쿠키로 이미 심어 둠 (화면은 만질 수 없음)
+  const savedRef = useRef(false);
   const saveLogin = (data) => {
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("nickname", data.nickname);
-    localStorage.setItem("memberRole", data.memberRole);
+    savedRef.current = true;
+    storeLogin(data);
   };
+
+  // "어느 인생을 이어갈까요?" 화면에서 고르지 않고 창을 닫거나 다른 곳으로 가면
+  // → 로그인 응답 때 심어진 Refresh 쿠키가 남지 않게 서버에서 지움 (화면도 로그인 안 한 상태 그대로)
+  const pendingRef = useRef(null);
+  useEffect(() => {
+    pendingRef.current = pending;
+  }, [pending]);
+  useEffect(() => () => {
+    if (pendingRef.current && !savedRef.current) logout();
+  }, []);
 
   // 로그인 끝 → 팝업·가입 전 화면(플레이·추모관 등)이 있으면 그곳으로, 비회원 인생을 전환했으면 플레이 화면으로, 아니면 메인
   // ※ 플레이 화면은 비회원 인생을 들고 있어서, 화면을 새로 불러와야 회원 인생으로 다시 시작함
