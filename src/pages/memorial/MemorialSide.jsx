@@ -43,7 +43,7 @@ function MemorialSide({ room, film, onCandle, onOpen, onCloseRoom }) {
       <p className={s.born}>
         {moved
           ? `${room.birthCountryName}에서 태어나 ${room.deathCountryName}에서 잠들었어요.`
-          : `${room.birthCountryName}에서 태어나 그곳에서 잠들었어요.`}
+          : `${room.birthCountryName}에서 나고 자라 그 땅에서 눈을 감았어요.`}
       </p>
 
       {room.happiness.length > 0 && (
@@ -53,7 +53,7 @@ function MemorialSide({ room, film, onCandle, onOpen, onCloseRoom }) {
               <i key={i} style={{ height: `${Math.max(8, (h / maxHappy) * 100)}%`, opacity: 0.35 + (h / maxHappy) * 0.65 }} />
             ))}
           </div>
-          <p className={s.tiny}>해마다의 행복이에요. 높을수록 행복했던 해예요.</p>
+          <p className={s.tiny}>한 해 한 해의 행복이에요. 위로 올라갈수록 행복했던 해예요.</p>
         </>
       )}
 

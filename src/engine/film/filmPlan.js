@@ -1,12 +1,12 @@
-// C22 엔딩 크레딧 (원작 1in8b '주마등 필름') - 필름 재료 고르기 · 순서와 시간 계산
-// 원작 filmPlan 순서·시간:
+// C22 엔딩 크레딧 (주마등 필름) - 필름 재료 고르기 · 순서와 시간 계산
+// 순서·시간:
 //   지도 5.2초 ('그해 지구에서는 약 1억 3천만 명의 아기가…' → '이것은 그중 한 사람의 이야기입니다.' ← 꼭 남길 것, 11/23 동현님)
 //   → 제목 4.2초 → 큰 사건 장면 5개까지 (나이대로 나누지 않고 큰 일만 골라 나이순, '제N장' 카드 없음 - 11/23 동현님)
 //   → 마지막 3.8초 → 장례 4.6초 → 묘비 6.4초 → 엔딩 크레딧 (함께한 사람들 · 이 이야기에 쓰인 자료) → 끝 2.6초
 //   전체는 1분 안팎(62초)을 넘지 않게 장면 시간을 줄임 (11/24 동현님)
-// 화면은 웹 크기 가로 16:9 (원작은 휴대폰 세로 9:16)
+// 화면은 웹 크기 가로 16:9
 // 장면 그림은 마을(C08 Village)을 그 나이 모습으로 다시 세워서 씀 (나라 · 장소 · 같이 사는 가족 · 집 · 탈것 · 반려동물)
-// 원작처럼 장면 글에 맞는 그림 (FilmScene.jsx, v.scene): 결혼식 · 아이 · 병원 · 떠나보냄 · 이민 · 입학 · 졸업 · 만남 · 상 · 내 집 · 은퇴 …
+// 장면 글에 맞는 그림 (FilmScene.jsx, v.scene): 결혼식 · 아이 · 병원 · 떠나보냄 · 이민 · 입학 · 졸업 · 만남 · 상 · 내 집 · 은퇴 …
 //   그때 같이 있던 사람(그 나이의 가족)을 같이 세움. 맞는 그림이 없으면 그 나이의 마을
 // 사용: const film = buildFilm(result, data)   result = GET /api/result/{lifeId},  data = GET /api/engine/film + wear
 import { familyLook } from '../village/familyLook';
@@ -14,9 +14,9 @@ import { histNote } from '../play/lifeText';
 
 export const FILM_W = 1280;  // 필름 크기 (가로 16:9), 글자 크기·자리는 이 크기 기준 px
 export const FILM_H = 720;
-const LEN_MAX = 62000;       // 1분 안팎 (11/24 동현님, 원작은 2분)
-const RD_MAX = 5600;         // 장면 하나 최대 5.6초 (원작 9초)
-const CPS = 12;              // 원작 FILM_CPS.ko: 한글 1초에 12자 읽는다고 봄
+const LEN_MAX = 62000;       // 1분 안팎 (11/24 동현님)
+const RD_MAX = 5600;         // 장면 하나 최대 5.6초
+const CPS = 12;              // 한글 1초에 12자 읽는다고 봄 (보통 성인 묵독 속도 분당 600~700자쯤)
 const MOMENTS = 7;           // 큰 사건 장면 최대 7개 (+ 첫 장면 제목). 입학 · 졸업 · 일 · 결혼은 꼭 넣고 나머지를 큰 일로 채움 (11/25 동현님)
 export const CAMS = ['track', 'push', 'tilt', 'track', 'pull'];
 
@@ -36,7 +36,7 @@ const isRieul = (w) => {
 export const ro = (w) => w + (hasBatchim(w) && !isRieul(w) ? '으로' : '로');
 const iga = (w) => w + (hasBatchim(w) ? '이' : '가');
 
-// 원작 albumStages: 어린 시절(0~12) · 10대(13~19) · 20대 · 30대 …
+// 나이 묶음: 어린 시절(0~12) · 10대(13~19) · 20대 · 30대 …
 export function stagesOf(age) {
   const s = [[0, Math.min(12, age), '어린 시절']];
   if (age >= 13) s.push([13, Math.min(19, age), '10대']);
@@ -49,7 +49,7 @@ export function stagesOf(age) {
 // 장면으로 안 쓰는 줄 (통계·정보 줄)
 const SKIP = [/^\d+세\. 같은 해/, /세계 인구가/, /남긴 재산은/, /^결혼 상대 /, /^만난 사람은 /, /유언장/, /^“/, /\?\s*$/, /기회가 생겼다/]; // 고르기 전 질문('어떻게 할까?') · 기회만 생긴 줄은 결과가 아니라서 뺌 (11/25)
 
-// [문장 무늬, 점수, 마을 장소, 장면 그림(FilmScene, 원작 MO.*), 장면 인자]
+// [문장 무늬, 점수, 마을 장소, 장면 그림(FilmScene), 장면 인자]
 const RULES = [
   [/결혼식을 올렸/, 10, 'home', 'wedding'],
   [/아이가 태어|아이가 생겼|막내가 태어|첫째|둘째|셋째|넷째/, 9, 'home', 'newborn'],
@@ -114,7 +114,7 @@ function scoreOf(e) {
   if (scene === 'party' && /은퇴하지 않|더 일하기로|다시 고용|계약직으로/.test(t)) return { s: 0, place: null, scene: null }; // 은퇴를 미룬 줄 (자막 '손을 내려놓았다'와 어긋남)
   if (scene === 'home' && /실패|손해|날렸|잃었|사기/.test(t)) return { s: 0, place: null, scene: null }; // 집을 샀지만 투자에 실패한 줄은 내 집 마련 축하 장면이 아님 (11/25 점검)
   if (scene === 'fly' && HIST_ID.test(e.eventId || '')) scene = 'flee'; // 역사 사건(전쟁 · 분쟁)으로 나라를 떠남 = 피란
-  // 역사 사건: 그해 집에서 소식을 듣는 장면 (원작처럼 내 큰일이 있으면 내 일이 먼저)
+  // 역사 사건: 그해 집에서 소식을 듣는 장면 (내 큰일이 있으면 내 일이 먼저)
   if (e.eventId && HIST_ID.test(e.eventId) && best < 3.5) { best = 3.5; scene = 'news'; place = 'home'; }
   if (e.eventId) best += 2;
   // 병원: 누가 아팠는지 / 떠나보냄: 누구를
@@ -185,7 +185,7 @@ function subOf(ctx, r, m, raw) {
       const nm = kidsBy[i].k.name ? kidsBy[i].k.name.split(' ')[0] : null;
       if (!nm) return null;
       const o = ORD[i] || i + 1 + '번째';
-      if (i === 0) return `${o} ${nm}. 작은 손이 내 손가락을 꼭 쥐었다.`;
+      if (i === 0) return `${o} ${nm}. 품에 안긴 아이의 숨결이 따뜻했다.`;
       if (i === 1) return `${o} ${nm}. 집이 한결 시끌벅적해졌다.`;
       return pick(a, [`${o} ${nm}. 밥상에 숟가락이 하나 늘었다.`, `${o} ${nm}. 웃음소리가 또 하나 늘었다.`]);
     }
@@ -498,7 +498,7 @@ export function villageAt(ctx, a, hint, opts = {}) {
   };
 }
 
-// 장면 그림 (원작 pxMoment): 그 나이의 가족을 다 넘기고, 장면이 필요한 사람만 골라 세움
+// 장면 그림: 그 나이의 가족을 다 넘기고, 장면이 필요한 사람만 골라 세움
 //   떠나보낸 해는 떠난 분을 빼고 / 일 시작 · 승진은 마을 일터 + 동료 두 명
 const COWORK = [{ gender: 'M', age: 34 }, { gender: 'F', age: 29 }];
 //   모든 장면을 장면 그림(FilmScene)으로: 일 시작 · 승진은 'work', 맞는 그림이 없으면 'village' (동네 산책)
@@ -527,7 +527,7 @@ function sceneAt(ctx, m) {
   return { ...v, scene: m.scene, arg: m.arg, family, text: m.t, year: ctx.by + m.a, married: ctx.married(m.a) };
 }
 
-// 원작 filmTint: 그해 행복(0~100) → 차가운 파랑 ~ 따뜻한 호박색
+// 빛깔: 그해 행복(0~100) → 차가운 파랑 ~ 따뜻한 호박색
 export function tintOf(h) {
   const t = h == null ? 0.5 : Math.max(0, Math.min(1, h / 100));
   const a = [52, 96, 120];
@@ -535,12 +535,12 @@ export function tintOf(h) {
   return a.map((v, i) => Math.round(v + (b[i] - v) * t));
 }
 
-// 원작 filmArch: 오래된 장면일수록 바랜 필름처럼
+// 오래된 장면일수록 바랜 필름처럼
 export const archOf = (D, a) => (D > 0 ? Math.max(0, Math.min(1, ((D - a) / D) * 1.35 - 0.3)) : 0);
 
 // ───────── 글 ─────────
 
-// 원작 filmCast: 함께한 사람들
+// 함께한 사람들
 function castOf(ctx) {
   const out = [];
   const name = (m) => (m && m.name ? ' ' + m.name : '');
@@ -565,7 +565,7 @@ function castOf(ctx) {
 
 // 은퇴한 나이: 은퇴 기록이 있으면 그해, 없으면 55세 넘어 수입(연금)이 3년 넘게 그대로인 해 (그 뒤에도 직업 이름이 기록에 남아 있음)
 export function retireAge(events, years) {
-  const e = (events || []).find((x) => /은퇴했|일을 마치고 은퇴|정년퇴직|은퇴하기로 했/.test(x.logText || '') && !/않고|않기로/.test(x.logText || ''));
+  const e = (events || []).find((x) => /은퇴했|은퇴 생활|일을 마치고 은퇴|정년퇴직|은퇴하기로 했/.test(x.logText || '') && !/않고|않기로/.test(x.logText || ''));
   if (e) return e.age;
   const ys = [...(years || [])].sort((x, y) => x.age - y.age);
   for (let i = 0; i + 2 < ys.length; i++) {
@@ -653,7 +653,7 @@ function funeralText(r, ctx) {
     if (ctx.D < 20 && par) attend = '부모님이 곁을 지켰다.';
     else if (fr && fr.alive) attend = '오랜 친구들이 곁을 지켰다.';
   }
-  return { funeral: `가족과 이웃이 모여 ${r.name}의 마지막 길을 배웅했다.`, attend };
+  return { funeral: `가족과 이웃이 ${r.name}에게 마지막 인사를 건넸다.`, attend };
 }
 
 // ───────── 필름 만들기 ─────────

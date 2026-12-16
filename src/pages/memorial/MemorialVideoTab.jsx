@@ -43,7 +43,7 @@ function MemorialVideoTab() {
         <Badge color="gold">영상</Badge>
         <h3 className={s.videoTitle}>이 삶의 영상</h3>
         <p className={s.muted}>{room.name} · {room.birthYear} – {room.deathYear}</p>
-        <p className={s.muted}>삶이 끝날 때 스쳐 간 장면들과 마지막 길이에요.</p>
+        <p className={s.muted}>생의 끝에 떠오른 장면들과 작별의 순간이에요.</p>
       </div>
     </div>
   );

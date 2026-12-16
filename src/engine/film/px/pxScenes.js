@@ -1,4 +1,4 @@
-// C22 엔딩 크레딧 픽셀 장면들 (256 × 144) - 원작 MO.* 처럼 장면마다 손으로 찍은 배경 + 살아 움직이는 사람
+// C22 엔딩 크레딧 픽셀 장면들 (256 × 144) - 장면마다 손으로 찍은 배경 + 살아 움직이는 사람
 // draw(px, t, v): px = Px(캔버스), t = 장면 시작부터 ms, v = 장면 정보 (filmPlan sceneAt: 나 · 가족 · 나라 · 나이 …)
 import { W, H, Spr, cached, mix, dk, lt, rng, seg, ease, lerp, wave } from './pxCore';
 import { figure, lookOf } from './pxFigure';

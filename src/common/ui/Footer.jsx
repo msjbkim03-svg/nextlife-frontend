@@ -63,8 +63,10 @@ function Footer() {
           </nav>
           <div className="site-foot-col site-foot-src">
             <b>데이터 출처</b>
-            <span>유엔 세계인구전망 2024 · 세계은행 공개 통계 · 각국 역사 자료</span>
+            <span>유엔 세계인구전망 2024 (생명표 포함, CC BY 3.0 IGO) · 세계은행 공개 통계 (CC BY 4.0) · Gapminder (CC BY 4.0) · UCDP/PRIO 무력분쟁 자료 (CC BY 4.0) · 사망 원인 비율: IHME 세계질병부담 연구 2023 · 각국 역사 자료</span>
+            <span>기획 참고: <a href="https://1in8b.life" target="_blank" rel="noreferrer">80억 분의 1 (1in8b.life)</a></span>
             <span>게임 속 인물과 사건은 통계를 바탕으로 만든 가상의 이야기예요.</span>
+            <span className="site-foot-legal"><Link to="/terms">이용약관</Link> · <Link to="/privacy"><b>개인정보처리방침</b></Link></span>
             <span className="site-foot-copy">© 2026 환승인생 팀</span>
           </div>
         </div>

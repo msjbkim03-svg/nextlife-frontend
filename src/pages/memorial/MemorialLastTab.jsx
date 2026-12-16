@@ -50,7 +50,7 @@ function MemorialLastTab() {
         {room.message && <p className={s.plaqueMsg}>“{room.message}”</p>}
       </div>
 
-      <p className={s.ending}>80억 명 가운데 오직 한 번, 이 사람으로 산 삶이었어요.</p>
+      <p className={s.ending}>수많은 삶 가운데 단 하나, 이 사람으로 살았던 시간이에요.</p>
     </>
   );
 }

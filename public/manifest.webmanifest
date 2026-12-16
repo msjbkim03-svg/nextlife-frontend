@@ -1,0 +1,19 @@
+{
+  "name": "환승인생 · 아시아에서 다시 태어나는 인생 시뮬레이션",
+  "short_name": "환승인생",
+  "description": "아시아 48개국 실제 통계로 다시 태어나는 인생 시뮬레이션 게임",
+  "lang": "ko",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#e6ebf1",
+  "theme_color": "#e6ebf1",
+  "categories": ["games", "education", "simulation"],
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,4 +1,4 @@
-/* C22 엔딩 크레딧 (원작 주마등 필름) - EndingFilm.jsx */
+/* C22 엔딩 크레딧 (주마등 필름) - EndingFilm.jsx */
 /* 화면 전체를 덮는 검은 극장 + 가운데 가로 16:9 필름(웹 크기) + 아래 조작 막대 */
 .ef {
   position: fixed; inset: 0; z-index: 2000;
@@ -43,7 +43,7 @@
 .ef .village .v-caption, .ef .village .v-name, .ef .village .v-bubble { display: none; }
 .ef-shot.funeral .village .v-person.me { display: none; } /* 장례: 떠난 사람은 없음 */
 
-/* 빛깔 (원작 filmLook): 그해 행복 빛, 마지막 보라, 어둡게 */
+/* 빛깔: 그해 행복 빛, 마지막 보라, 어둡게 */
 .ef-tint { position: absolute; inset: 0; mix-blend-mode: soft-light; pointer-events: none; }
 .ef-mult { position: absolute; inset: 0; mix-blend-mode: multiply; pointer-events: none; }
 .ef-dark, .ef-dim { position: absolute; inset: 0; background: #000; pointer-events: none; }

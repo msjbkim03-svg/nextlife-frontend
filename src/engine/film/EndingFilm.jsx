@@ -1,8 +1,8 @@
-// C22 엔딩 크레딧 (원작 1in8b '주마등 필름') - 끝난 삶 하나를 1분 안팎 영상처럼 보여 줌 (웹 가로 16:9)
+// C22 엔딩 크레딧 (주마등 필름) - 끝난 삶 하나를 1분 안팎 영상처럼 보여 줌 (웹 가로 16:9)
 // 순서: 지구 지도('그해 지구에서는 …' 인트로, 꼭 남길 것) → 이름 · 태어난 해 → 큰 사건 장면들 → 마지막 → 장례 → 묘비 → 엔딩 크레딧 → 끝
 // - 인생 결과 화면 대신 죽은 뒤 바로 틀어짐 (/result/:lifeId, 11/23 동현님)
 // - 장면 그림 = 마을(C08 Village, 윤아님 파일은 import 해서 쓰기만)을 그 나이의 모습으로 다시 세운 것
-// - 카메라 움직임(track · push · tilt · pull · rise), 오래된 장면일수록 바랜 필름, 그해 행복에 따라 따뜻한/차가운 빛 (원작 filmLook)
+// - 카메라 움직임(track · push · tilt · pull · rise), 오래된 장면일수록 바랜 필름, 그해 행복에 따라 따뜻한/차가운 빛
 // - 음악: filmAudio.js (브라우저가 만드는 피아노)
 // - 조작: 스페이스 멈춤/재생, ←·→ 5초 이동, Esc 닫기, 아래 막대 누르면 그 자리로
 // 사용: <EndingFilm lifeId={lifeId} result={result} onClose={...} actions={[{ label, onClick, main }]} />
@@ -35,9 +35,9 @@ const XW = (px) => `${(px / FILM_W) * 100}%`;
 
 const PACE = 1.5;  // 필름 전체 진행을 1.5배 느리게 (11/24 동현님: 너무 빠름). 글 · 화면 전환 · 카메라 모두 같이 느려짐
 const SPEED = 1;   // 장면 안 사람 움직임 빠르기 (PACE 로 느려진 만큼 장면 그림 시간은 FilmScene 에서 PACE 배 → 움직임은 실제 속도)
-const C = { i: '#f2ede4', r: '#d6d0c4', c: '#a49d92', d: '#f0dfb5' }; // 원작 글자색
+const C = { i: '#f2ede4', r: '#d6d0c4', c: '#a49d92', d: '#f0dfb5' }; // 글자색
 
-// 글 한 줄 (원작 ftext): y = 글자 아랫줄 자리(px, 1280×720 기준)
+// 글 한 줄: y = 글자 아랫줄 자리(px, 1280×720 기준)
 //   inline: 아래 묶음(Stack) 안에서 차례로 쌓을 때 (자리 대신 위 간격 gap px)
 function T({ y, size, w = 400, font = 'b', color = C.i, op = 1, max = 0, lh, align = 'center', x, shadow, inline, gap = 0, children }) {
   if (!children || op <= 0) return null;
@@ -67,7 +67,7 @@ function T({ y, size, w = 400, font = 'b', color = C.i, op = 1, max = 0, lh, ali
   return <div className={`ef-t ef-f${font}${shadow ? ' sh' : ''}`} style={style}>{children}</div>;
 }
 
-// 글 묶음: 아랫줄을 bottom(px) 에 맞춰 위로 쌓음 (원작 자막처럼 줄이 늘면 위로 올라감)
+// 글 묶음: 아랫줄을 bottom(px) 에 맞춰 위로 쌓음 (줄이 늘면 위로 올라감)
 //   bottom 대신 middle 을 주면 화면 가운데에 세로로 가운데 맞춤
 function Stack({ bottom, top, middle, children }) {
   const style = middle ? { top: 0, bottom: 0, justifyContent: 'center' } : top != null ? { top: Y(top) } : { bottom: Y(FILM_H - bottom) };
@@ -79,7 +79,7 @@ const VillageLayer = memo(function VillageLayer({ v }) {
   return <div className="ef-vbox"><Village {...v} /></div>;
 });
 
-// 카메라 (원작 filmCam): [가로 이동 %, 세로 이동 %, 확대]
+// 카메라: [가로 이동 %, 세로 이동 %, 확대]
 function camOf(kind, p, dir = 1) {
   const e = easeS(Math.max(0, Math.min(1, p)));
   const L = (a, b) => a + (b - a) * e;
@@ -119,7 +119,7 @@ function Shot({ seg, idx, cam, op, tint, arch, fills, extra, tt = 0, cls = '', s
   );
 }
 
-// 지구 인트로 (원작 filmMap 을 둥근 지구로): 점으로 찍은 땅이 둥근 지구 위에 → 곳곳에서 아기가 태어나는 반짝임
+// 지구 인트로: 점으로 찍은 땅이 둥근 지구 위에 → 곳곳에서 아기가 태어나는 반짝임
 //   → 지구가 돌아 태어난 나라가 가운데로 오며 2.6배까지 다가감 (점은 둥근 도트, 앞면만, 가장자리는 어둡게)
 const LAND = (() => {
   const pts = [];
@@ -570,7 +570,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
     }
     rows.push(['이 삶은 실제 통계로 만든 이야기입니다.', 22, 400, 'b', C.c, 40]);
     const H = rows.reduce((s, r) => s + r[5], 0);
-    const g = FILM_H + 40 - (FILM_H + 40 + H - 120) * p; // 원작처럼 아래에서 위로 올라감
+    const g = FILM_H + 40 - (FILM_H + 40 + H - 120) * p; // 아래에서 위로 올라감
     over = (
       <div className="ef-roll" style={{ top: Y(g - 44), opacity: P(0) }}>
         {rows.map(([txt, size, w, font, color, gap], i) => (
@@ -582,7 +582,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
   } else {
     over = (
       <>
-        <T y={330} size={36} w={600} font="d" op={P(0)} max={1100} lh={50}>80억 명 가운데, 단 한 번뿐인 삶이었습니다.</T>
+        <T y={330} size={36} w={600} font="d" op={P(0)} max={1100} lh={50}>수많은 갈래의 삶 가운데, 오직 하나였던 이야기.</T>
         <T y={410} size={30} w={700} font="d" color={C.r} op={P(700)}>환승인생</T>
       </>
     );
@@ -638,7 +638,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
   );
 }
 
-// 아래 자막 (원작 filmSub)
+// 아래 자막
 // 자막은 화면 위쪽 (장면 사람들이 화면 아래 78~88% 에 서 있어서 아래 자막이 얼굴을 가렸음, 11/24)
 //   둘째 줄(f.sub): 그 사건이 삶에서 어떤 의미였는지 (11/25 동현님: 자막이 부실함) - 조금 늦게 · 작게 · 연한 금색
 function Sub({ f, op, top = 168, op2 }) {

@@ -30,6 +30,8 @@ import MemorialVideoTab from './pages/memorial/MemorialVideoTab';
 import MemorialAlbumTab from './pages/memorial/MemorialAlbumTab';
 import MemorialGuestTab from './pages/memorial/MemorialGuestTab';
 import MemorialLastTab from './pages/memorial/MemorialLastTab';
+import PrivacyPage from './pages/policy/PrivacyPage';
+import TermsPage from './pages/policy/TermsPage';
 
 function App() {
   // 로그인·찾기를 팝업으로 열면 background = 뒤에 깔린 화면 주소
@@ -84,10 +86,12 @@ function App() {
         <Route path="/admin/hist-review" element={<AdminHistReview />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/chat" element={<AdminChat />} />
-        {/* 디자인 가이드 (공통) */}
-        <Route path="/design-guide" element={<DesignGuide />} />
-        {/* C08 마을 이동 테스트 (엔진) */}
-        <Route path="/village-test" element={<VillageTest />} />
+        {/* 개인정보처리방침 · 이용약관 (12/14 런칭 준비) */}
+        <Route path="/privacy" element={<PrivacyPage />} />
+        <Route path="/terms" element={<TermsPage />} />
+        {/* 작업용 화면 (12/14: 개발 서버(npm run dev)에서만 열림, 배포 사이트에서는 없는 주소) */}
+        {import.meta.env.DEV && <Route path="/design-guide" element={<DesignGuide />} />}
+        {import.meta.env.DEV && <Route path="/village-test" element={<VillageTest />} />}
       </Routes>
       {/* 모든 화면 아래 푸터 (공통, 출생 · 진행 · 엔딩 크레딧에서는 숨김) */}
       <Footer />

@@ -252,6 +252,34 @@ html { scrollbar-gutter: stable; }
 /* 좁은 화면: 메뉴 숨김 (원래 main.css에 있어서 메인을 한 번 거쳐야만 적용됐음 → 공통으로 옮김) */
 @media (max-width: 640px) {
   .header-nav { display: none; }
+  /* 12/11 모바일: 닉네임·남은 시간은 좁아서 숨기고 (로그아웃·집 버튼만), 헤더 여백 줄임 */
+  .header-user, .header-timer { display: none; }
+  .header-in { padding-left: var(--sp-3); padding-right: var(--sp-3); }
+}
+
+/* ---------- 휴대폰 아래 탭 바 (12/11 모바일 고도화) ---------- */
+.tabbar { display: none; }
+@media (max-width: 640px) {
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 60;
+    display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 92%, transparent);
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+    border-top: var(--border);
+  }
+  .tabbar-i {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    min-height: 48px; /* 손가락으로 누르기 좋은 높이 */
+    padding: 0; border: 0; background: none; cursor: pointer;
+    color: var(--ink-light); font: inherit; font-size: 11px; text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tabbar-i.on { color: var(--primary); font-weight: 700; }
+  .tabbar-i:active { transform: scale(0.94); }
+  body.has-tabbar { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  /* 오른쪽 아래 떠 있는 테마 버튼이 탭 바와 겹치지 않게 위로 */
+  body.has-tabbar .theme-toggle { bottom: calc(76px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- 게임 진행 바 (나이·속도) ---------- */
@@ -669,7 +697,7 @@ html { scrollbar-gutter: stable; }
   .theme-toggle-tx { display: none; }
 }
 
-/* ---------- 결정 창 (DecisionModal - 원작 '중대 결정' 창 모양) ---------- */
+/* ---------- 결정 창 (DecisionModal) ---------- */
 .dec-back {
   position: fixed;
   inset: 0;
@@ -756,11 +784,11 @@ html { scrollbar-gutter: stable; }
 }
 .dec-fate-b:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
 .dec-fate-b:disabled { opacity: 0.5; cursor: default; }
-/* 잠시 멈춤 (원작 reflect): 질문 + 한 줄 쓰는 칸 */
+/* 잠시 멈춤: 질문 + 한 줄 쓰는 칸 */
 .dec-q { margin: 0 0 8px; font-family: var(--font-display); font-size: 17px; line-height: 1.5; color: var(--ink); }
 .dec-note-in { display: block; width: 100%; box-sizing: border-box; margin: 0 0 12px; padding: 10px 12px; resize: vertical; font: inherit; font-size: 14px; line-height: 1.5; color: var(--ink); background: var(--panel-2, rgba(255, 255, 255, 0.04)); border: 1px solid var(--line-strong); border-radius: var(--radius, 10px); }
 .dec-note-in:focus { outline: none; border-color: var(--primary); }
-/* 자동 결정 (원작): 미리 고른 칸 · 진행 막대 · 안내 */
+/* 자동 결정: 미리 고른 칸 · 진행 막대 · 안내 */
 .dec-opt.auto { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
 .dec-autobar { height: 3px; margin: 14px 0 0; border-radius: 3px; background: var(--line); overflow: hidden; }
 .dec-autobar i { display: block; height: 100%; background: var(--primary); transform-origin: left center; animation: dec-auto linear forwards; }
@@ -776,7 +804,7 @@ html { scrollbar-gutter: stable; }
 .spoon svg { flex: none; }
 .spoon-n { font-weight: 600; }
 
-/* 반려동물 이름 칸 (EventChoiceModal, 원작 petNameAsk) */
+/* 반려동물 이름 칸 (EventChoiceModal) */
 .dec-name { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 8px; font-size: 13px; }
 .dec-name input { flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line, #c9d1dc); background: var(--panel, #fff); color: inherit; font: inherit; }
 /* 유언장 남길 말 (EventChoiceModal ENG_WILL) */
@@ -814,6 +842,8 @@ html { scrollbar-gutter: stable; }
 .site-foot-links a:hover, .site-foot-links button:hover { color: var(--primary); text-decoration: underline; }
 .site-foot-src { font-size: 13px; line-height: 1.6; color: var(--ink-light); word-break: keep-all; }
 .site-foot-copy { font-family: var(--font-mono); }
+/* 12/14: 약관·처리방침 링크, 기획 참고 링크 */
+.site-foot-legal a, .site-foot-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
 @media (max-width: 760px) {
   .site-foot-band { padding: 14px 18px 14px 16px; }
   .site-foot-body { grid-template-columns: 1fr; gap: var(--sp-4); padding: 20px 18px 22px; }
