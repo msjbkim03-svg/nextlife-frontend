@@ -1,16 +1,13 @@
-// 추모관 공통 데이터·함수 (방 화면과 탭들이 같이 씀)
+// 인생 전시회 공통 데이터·함수 (전시 목록 · 전시실 · 스토리가 같이 씀)
+// 끝난 인생 하나 = 회고전 하나.  서버 API 이름(/api/memorials)은 그대로 씀
+//   추모관 열기 → 전시 열기 / 촛불 → 🌼 국화 / 방명록 → 관람객 방명록
+//   사진첩 → 스토리 / 영상 → 상영관 / 마지막 순간 → 마지막 작품
 
-// 방명록 자주 쓰는 말 (누르면 입력칸에 들어감)
-export const QUICK = ["편히 쉬세요", "수고 많으셨어요", "멋진 삶이었어요", "잊지 않을게요", "고마워요"];
+// 관람객 방명록 자주 쓰는 말 (누르면 입력칸에 들어감)
+export const QUICK = ["전시 잘 보고 갑니다", "편히 쉬세요", "멋진 삶이었어요", "오래 기억할게요", "고마웠어요"];
 
-// 탭 목록 (주소 끝 → 이름)  '' = /memorial/:lifeId (방)
-export const TABS = [
-  { path: "", label: "방" },
-  { path: "video", label: "영상" },
-  { path: "album", label: "사진첩" },
-  { path: "guest", label: "방명록" },
-  { path: "last", label: "마지막 순간" },
-];
+// 스토리 장면 하나가 보이는 시간 (ms) — 지나면 다음 장면으로
+export const SLIDE_MS = 7000; // 제목 + 내용을 읽을 시간이 있게 7초
 
 // 서버 응답에서 비어 있을 수 있는 목록은 빈 값으로 채우기 (.length · .map 에러 막기)
 export function toRoom(d) {
@@ -25,7 +22,7 @@ export function toRoom(d) {
   };
 }
 
-// 나이 → 사진첩 묶음 이름 (어린 시절 / 10대 / 20대 …)
+// 나이 → 묶음 이름 (예전 사진첩 화면이 씀, 지금은 안 씀)
 export function groupName(age) {
   if (age < 13) return "어린 시절";
   if (age < 20) return "10대";
@@ -51,9 +48,9 @@ function iga(word) {
 // 자녀·손주 수 말 (1 → 한 명, 그 밖 → N명)
 const count = (n) => (n === 1 ? "한 명" : `${n}명`);
 
-// 마지막 순간 탭 장례 문장 (누가 곁에서 작별했는지)
+// 마지막 작품의 작별 문장 (누가 곁에서 작별했는지)
 // family = 엔딩 영상 재료의 가족 줄 (film.film.life.family, 떠난 나이 기준)
-// 예: "배우자 William, 자녀 한 명, 손주 4명, 형제자매들, 오랜 친구들이 마지막 인사를 건넸습니다."
+// 예: "배우자 William, 자녀 한 명, 손주 4명, 형제자매들이 마지막 인사를 건넸습니다."
 export function funeralText(family) {
   const rows = family ?? [];
   const find = (role) => rows.find((r) => r.role === role);
@@ -90,10 +87,10 @@ export function funeralText(family) {
     else who.push(fr.info.includes(",") ? "오랜 친구들" : "오랜 친구 한 명");
   }
 
-  if (who.length === 0) return { title: "조용히 치른 장례였습니다.", people: "곁에서 작별을 고한 사람이 없었습니다." };
+  if (who.length === 0) return { title: "조용히 마지막 장면을 맞았습니다.", people: "곁에서 작별을 고한 사람은 없었습니다." };
   const last = who[who.length - 1];
   return {
-    title: "가족과 친구들이 한자리에 모여 작별했습니다.",
+    title: "가까운 사람들 곁에서 마지막 장면을 맞았습니다.",
     people: `${who.join(", ")}${iga(last)} 마지막 인사를 건넸습니다.`,
   };
 }

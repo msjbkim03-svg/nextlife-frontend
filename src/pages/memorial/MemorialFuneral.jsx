@@ -2,8 +2,8 @@ import Figure from "../../engine/village/Figure";
 import { lookOf } from "../../engine/village/costumeData";
 import s from "./MemorialRoom.module.css";
 
-// 마지막 순간 탭 그림: 빈소 (휘장 · 국화 단 · 영정 · 촛불 · 향 · 근조 화환 · 관)
-// 영정 속 사람 = 마을 캐릭터 그림(Figure)을 세상을 떠난 나이의 모습 + 그 생에 입은 옷(C21)으로
+// 맺음말 삽화 (영상 재료가 없을 때 대신 그리는 그림): 작별 자리 (휘장 · 국화 단 · 액자 · 촛불 · 향 · 화환 · 관)
+// 액자 속 사람 = 마을 캐릭터 그림(Figure)을 세상을 떠난 나이의 모습 + 그 생에 입은 옷(C21)으로
 // 그림 칸은 엔딩 영상과 같은 256 × 144 픽셀 (16:9), 촛불 · 향 연기만 CSS 로 움직임
 // 예: <MemorialFuneral gender="F" age={82} costume={{ hair: "HAIR_02", top: null, hat: null }} />
 
@@ -65,7 +65,7 @@ function Candle({ x }) {
 
 function MemorialFuneral({ gender, age, costume }) {
   return (
-    <div className={`${s.scene} ${s.funeral}`} role="img" aria-label="빈소: 영정과 국화 단, 촛불, 그 앞에 놓인 관">
+    <div className={`${s.scene} ${s.funeral}`} role="img" aria-label="작별 자리: 액자와 국화 단, 촛불, 그 앞에 놓인 관">
       <svg viewBox="0 0 256 144" shapeRendering="crispEdges" className={s.funeralArt} aria-hidden="true">
         {/* 벽 · 바닥 */}
         <R x={0} y={0} w={256} h={112} c="#2b2530" />
@@ -131,9 +131,9 @@ function MemorialFuneral({ gender, age, costume }) {
         <R x={126} y={94} w={4} h={2} c="#3f7a3a" />
       </svg>
 
-      {/* 영정 속 사람 (세상을 떠난 나이의 모습 + 그 생에 입은 옷) */}
+      {/* 영정 속 사람 (세상을 떠난 나이의 모습 + 그 생에 입은 옷, 탈것은 제외) */}
       <div className={s.funeralPortrait}>
-        <Figure look={lookOf({ gender, age, costume })} />
+        <Figure look={lookOf({ gender, age, costume: costume ? { ...costume, ride: null } : costume })} />
       </div>
     </div>
   );
