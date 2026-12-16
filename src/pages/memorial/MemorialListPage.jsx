@@ -2,17 +2,17 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import client from "../../api/api";
 import Button from "../../common/ui/Button";
-import Badge from "../../common/ui/Badge";
 import Chips from "../../common/ui/Chips";
 import MemorialPortrait from "./MemorialPortrait";
 import s from "./MemorialRoom.module.css";
 
-// 추모관 목록 (B01)  주소: /memorial
-// 들어오는 곳: 위 헤더 [추모관], 메인 "방금 끝난 인생" 칸의 [추모관]
-// 열린 추모관을 최신순·촛불 많은 순으로 12개씩 카드로 보여 주고, 카드를 누르면 그 방(/memorial/:lifeId)으로 감
+// 인생 전시회 — 지금 열린 전시 목록 (B01)  주소: /memorial
+// 들어오는 곳: 위 헤더 메뉴, 메인 "방금 끝난 인생" 칸
+// 열린 전시(끝난 인생)를 새로 열린 순 · 꽃다발 많은 순으로 12개씩 보여 주고, 누르면 그 전시실(/memorial/:lifeId)로
+//   첫 페이지 맨 앞 전시는 '이번 주 개막' 큰 카드로
 const SORTS = [
-  { value: "recent", label: "최신순" },
-  { value: "tribute", label: "촛불 많은 순" },
+  { value: "recent", label: "새로 열린 전시" },
+  { value: "tribute", label: "꽃다발 많은 전시" },
 ];
 
 function MemorialListPage() {
@@ -24,12 +24,15 @@ function MemorialListPage() {
 
   // 페이지·정렬이 바뀔 때마다 서버에 다시 물어봄
   useEffect(() => {
+    let alive = true;
     client.get("/api/memorials", { params: { page, sort } })
       .then((resp) => {
+        if (!alive) return;
         setData({ ...resp.data, list: resp.data.list ?? [] });
         setLoadError(false);
       })
-      .catch(() => setLoadError(true));
+      .catch(() => { if (alive) setLoadError(true); });
+    return () => { alive = false; };
   }, [page, sort]);
 
   const changeSort = (next) => {
@@ -42,39 +45,50 @@ function MemorialListPage() {
   const pages = [];
   for (let i = 1; i <= lastPage; i++) pages.push(i);
 
+  // 전시 카드 하나 (big = 맨 앞 큰 카드)
+  const exhibit = (c, big = false) => (
+    <button key={c.lifeId} className={`${s.ex} ${big ? s.exBig : ""}`} onClick={() => navi(`/memorial/${c.lifeId}`)}>
+      <span className={s.exWall}>
+        {big && <span className={s.exBadge}>{sort === "recent" ? "이번 주 개막" : "가장 많은 꽃다발을 받은 전시"}</span>}
+        <span className={s.exFrame}>
+          <span className={s.exMat}>
+            <MemorialPortrait gender={c.gender} age={c.deathAge} costume={{ hair: c.hair, top: c.top, hat: c.hat, ride: c.ride }}
+              className={s.exFace} showRide />
+          </span>
+        </span>
+      </span>
+      <span className={s.exInfo}>
+        <b className={s.exTitle}>{c.name} 회고전</b>
+        <span className={s.exSub}>{c.birthYear} – {c.deathYear} · {c.deathAge}세 · {c.birthCountryName}</span>
+        {c.message && <span className={s.exMsg}>“{c.message}”</span>}
+        <span className={s.exFoot}>
+          <span>💐 {c.tributeCount}</span>
+          <span>관람객 {c.viewCount}</span>
+          <span className={s.exBy}>{c.nickname}</span>
+        </span>
+      </span>
+    </button>
+  );
+
   return (
     <main className={`page ${s.page}`}>
       <div className={s.listHead}>
         <div>
-          <h1 className={s.listTitle}>전생의 집</h1>
-          <p className="sub">끝난 인생들이 잠든 곳이에요. 방에 들어가 촛불을 켜고 한마디를 남길 수 있어요.</p>
+          <h1 className={s.listTitle}>🖼 인생 전시회</h1>
+          <p className="sub">끝난 인생 하나하나가 회고전으로 열려요. 전시실을 둘러보고 꽃다발과 방명록을 남겨 보세요.</p>
         </div>
         <Chips items={SORTS} selected={sort} onPick={changeSort} />
       </div>
 
       {loadError ? (
-        <p className={s.empty}>추모관 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>
+        <p className={s.empty}>전시 목록을 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>
       ) : !data ? (
-        <p className={s.empty}>불러오는 중…</p>
+        <p className={s.empty}>전시장 불을 켜는 중…</p>
       ) : list.length === 0 ? (
-        <p className={s.empty}>아직 열린 추모관이 없어요. 인생을 끝까지 살고 추모관을 열어 보세요.</p>
+        <p className={s.empty}>아직 열린 전시가 없어요. 인생을 끝까지 살고 내 전시를 열어 보세요.</p>
       ) : (
-        <div className={s.cardGrid}>
-          {list.map((c) => (
-            <button key={c.lifeId} className={`panel ${s.card}`} onClick={() => navi(`/memorial/${c.lifeId}`)}>
-              <MemorialPortrait gender={c.gender} age={c.deathAge} costume={{ hair: c.hair, top: c.top, hat: c.hat, ride: c.ride }}
-                className={s.cardPortrait} showRide />
-              <b className={s.cardName}>{c.name}</b>
-              <span className={s.mono}>{c.birthYear} – {c.deathYear} · {c.deathAge}세</span>
-              <span className={s.cardCountry}>{c.birthCountryName}</span>
-              {c.message && <span className={s.cardMsg}>“{c.message}”</span>}
-              <span className={s.cardNick}>👤 {c.nickname}</span>
-              <span className={s.cardStats}>
-                <Badge color="gold">🕯 {c.tributeCount}</Badge>
-                <Badge>👁 {c.viewCount}</Badge>
-              </span>
-            </button>
-          ))}
+        <div className={s.exGrid}>
+          {list.map((c, i) => exhibit(c, page === 1 && i === 0))}
         </div>
       )}
 
