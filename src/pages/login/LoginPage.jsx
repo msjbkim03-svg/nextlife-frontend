@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import client, { logout, saveLogin as storeLogin } from "../../api/api";
+import client, { saveLogin as storeLogin } from "../../api/api";
 import Button from "../../common/ui/Button";
 import { formatPhone } from "../../utils/phone";
 import { formatErrorMsg } from "../../utils/bannedMsg";
@@ -68,24 +68,29 @@ function LoginPage() {
   const saveLogin = (data) => {
     savedRef.current = true;
     storeLogin(data);
+    // 다른 화면(추모관 등)에 "로그인 바뀜" 신호 → 새로고침 없이 그 화면이 필요한 정보만 다시 불러옴 (12/16)
+    window.dispatchEvent(new Event("auth-change"));
   };
 
-  // "어느 인생을 이어갈까요?" 화면에서 고르지 않고 창을 닫거나 다른 곳으로 가면
-  // → 로그인 응답 때 심어진 Refresh 쿠키가 남지 않게 서버에서 지움 (화면도 로그인 안 한 상태 그대로)
+  // "어느 인생을 이어갈까요?" 화면에서 고르지 않고 창을 닫거나(✕ · Esc · 바깥) 다른 곳으로 가면
+  // → '로그인만 하기'와 같게: 로그인은 저장하고 두 인생은 그대로 둠 (12/16: 추모관에서 ✕ 누르면 로그인이 안 되던 것)
+  //   ※ 비회원 표(guestToken)는 지우지 않음 → 다음에 로그인할 때 다시 물어봄
   const pendingRef = useRef(null);
   useEffect(() => {
     pendingRef.current = pending;
   }, [pending]);
   useEffect(() => () => {
-    if (pendingRef.current && !savedRef.current) logout();
+    if (pendingRef.current && !savedRef.current) saveLogin(pendingRef.current);
   }, []);
 
   // 로그인 끝 → 팝업·가입 전 화면(플레이·추모관 등)이 있으면 그곳으로, 비회원 인생을 전환했으면 플레이 화면으로, 아니면 메인
-  // ※ 플레이 화면은 비회원 인생을 들고 있어서, 화면을 새로 불러와야 회원 인생으로 다시 시작함
+  // ※ 플레이 화면은 비회원 인생을 들고 있어서, 화면을 새로 불러와야 회원 인생으로 다시 시작함 → 이때만 새로고침
+  // ※ 그 밖의 화면(추모관 등)은 새로고침 없이 돌아감 → 헤더는 다시 그려지면서 로그인 상태로 바뀜 (12/16)
   const goBack = (converted = false) => {
-    if (returnTo) window.location.href = returnTo.pathname + returnTo.search;
-    else if (converted) window.location.href = "/play";
-    else navi("/");
+    const backTo = returnTo ? returnTo.pathname + returnTo.search : null;
+    const toPlay = converted || (backTo && backTo.startsWith("/play"));
+    if (toPlay) window.location.href = backTo || "/play";
+    else navi(backTo || "/", { replace: true });
   };
 
   // 구글 로그인 완료 콜백 (최신 함수 참조 유지)
@@ -375,6 +380,13 @@ function LoginPage() {
     goBack();
   };
 
+  // [그냥 로그인만 하기] → 두 인생 모두 건드리지 않고 로그인만 (추모관 · 마이페이지 등에서 로그인할 때)
+  //   계정에서는 원래 인생이 이어지고, 비회원 인생은 그대로 남음 (7일 동안 안 하면 서버가 정리)
+  const loginOnly = () => {
+    saveLogin(pending);
+    goBack();
+  };
+
   // 어느 인생을 이어갈지 고르는 화면
   if (pending) {
     return (
@@ -392,6 +404,10 @@ function LoginPage() {
               계정의 원래 인생 이어가기
             </Button>
             <p className={styles.hint}>지금 하던 비회원 인생은 이어서 할 수 없어요.</p>
+            <Button type="ghost" block className={styles.subBtn} disabled={busy} onClick={loginOnly}>
+              그냥 로그인만 하기
+            </Button>
+            <p className={styles.hint}>지금은 고르지 않고 로그인만 해요. 다음에 로그인할 때 다시 물어볼게요.</p>
           </div>
         </div>
       </div>

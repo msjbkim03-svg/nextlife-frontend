@@ -1,128 +1,304 @@
 import { useState } from "react";
 import Button from "../../common/ui/Button";
-import Panel from "../../common/ui/Panel";
+import MemorialGarden from "./MemorialGarden";
 import MemorialPortrait from "./MemorialPortrait";
-import MemorialSlot from "./MemorialSlot";
 import s from "./MemorialRoom.module.css";
 
-const CANDLE_COUNT = 7;
+// 깔끔한 2026 스타일 인라인 아이콘 (OS 이모지 대신 균일한 라인 아이콘)
+function IconFlower() {
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="12" cy="10" r="2.2" />
+      <path d="M12 7.8c0-2.1 1.4-3.8 2.8-3.3 1.4.5 1.3 2.7-.4 4" />
+      <path d="M12 7.8c0-2.1-1.4-3.8-2.8-3.3-1.4.5-1.3 2.7.4 4" />
+      <path d="M14.2 10c2.1 0 3.8 1.4 3.3 2.8-.5 1.4-2.7 1.3-4-.4" />
+      <path d="M9.8 10c-2.1 0-3.8 1.4-3.3 2.8.5 1.4 2.7 1.3 4-.4" />
+      <path d="M12 12.4V20" />
+      <path d="M12 16.5c1.8 0 3.2-1 3.5-2.5" />
+    </svg>
+  );
+}
+function IconPlay() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor" aria-hidden="true">
+      <path d="M7.5 5.6c0-.9 1-1.4 1.8-.9l9.6 6.4c.7.4.7 1.4 0 1.8l-9.6 6.4c-.8.5-1.8 0-1.8-.9V5.6Z" />
+    </svg>
+  );
+}
+function IconBook() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v17H6.5A2.5 2.5 0 0 0 4 22V5.5Z" />
+      <path d="M8 7h8M8 11h6" />
+    </svg>
+  );
+}
+function IconShare() {
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M14 5h5v5" />
+      <path d="M10 14 19 5" />
+      <path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" />
+    </svg>
+  );
+}
 
-// 추모관 왼쪽 카드: 초상 · 이름 · 생몰년 · 나라 · 한 줄 요약 · 행복 막대 · 촛불 (안 열린 내 방이면 열기 칸)
-// 초상 = 마을 캐릭터 그림(Figure)을 세상을 떠난 나이의 모습 + 그 생에 입은 옷(C21)으로
-// 예: <MemorialSide room={room} film={film} onCandle={lightCandle} onOpen={openRoom} />
-function MemorialSide({ room, film, onCandle, onOpen, onCloseRoom }) {
+// 회고전 표지 (미술관 맨 위) — 왼쪽: 대표 회화 작품 / 오른쪽: 이름 · 소개 · 벤토 지표 카드 3개 · 버튼
+//   안 열린 내 전시면 → 한 줄 소개 입력 + [전시 열기] (= 서버의 '추모관 열기')
+//   열린 내 전시면 → [내 전시 닫기] (= 서버의 '추모관 닫기')
+function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpen, onCloseRoom, onRecord, onShare }) {
   const [message, setMessage] = useState("");
-  const [openError, setOpenError] = useState(""); // 추모관 열기 실패 안내 (금칙어 등)
+  const [openError, setOpenError] = useState(""); // 전시 열기 실패 안내 (금칙어 등)
   const [busy, setBusy] = useState(false); // 서버 처리 중 (연속 클릭 막기)
-  const [askClose, setAskClose] = useState(false); // 추모관 닫기 확인
+  const [askClose, setAskClose] = useState(false); // 전시 닫기 확인
 
-  // 열기·촛불 공통: 처리 중이면 무시 → 끝나면 다시 누를 수 있게
   const run = async (action) => {
     if (busy) return;
     setBusy(true);
     await action();
     setBusy(false);
   };
+
   const moved = room.birthCountryName !== room.deathCountryName;
-  const lit = Math.min(room.tributeCount, CANDLE_COUNT);
-  const maxHappy = Math.max(1, ...room.happiness);
+
+  // 꽃 자리 벽에 걸 작품 3점: 전시실 작품 중 처음 · 가운데 · 마지막
+  const withPic = works.filter((w) => w.v);
+  const art = withPic.length === 0 ? [] : [withPic[0], withPic[Math.floor((withPic.length - 1) / 2)], withPic[withPic.length - 1]].map((w) => w.v);
+
+  const submitOpen = () => {
+    if (!message.trim()) return;
+    run(async () => {
+      const res = await onOpen(message.trim());
+      if (res?.ok) {
+        setMessage("");
+        setOpenError("");
+      } else if (res?.error) {
+        setOpenError(res.error);
+      }
+    });
+  };
 
   return (
-    <Panel className={s.side}>
-      {film === null ? (
-        <MemorialSlot label="초상" className={s.portrait} />
-      ) : (
-        <MemorialPortrait gender={film?.film?.life?.gender} age={room.deathAge} costume={film?.wear} showRide />
-      )}
+    <section className={s.hero}>
+      {/* 왼쪽: 미술관 벽에 걸린 진짜 회고전 대표 작품 (와이어 · 픽처 라이트 · 입체 액자 · 매트보드 · 회화 캔버스 · 벽면 캡션) */}
+      <div className={s.heroArt}>
+        <div className={s.galleryRig}>
+          {/* 천장 레일에서 내려오는 미세 와이어 2줄 */}
+          <span className={s.hangWire} aria-hidden="true" />
+          <span className={s.hangWire} aria-hidden="true" />
 
-      <h2 className={s.name}>{room.name}</h2>
-      <p className={s.mono}>{room.birthYear} – {room.deathYear} · {room.deathAge}세</p>
-      <p className={s.country}>{moved ? `${room.birthCountryName} → ${room.deathCountryName}` : room.birthCountryName}</p>
-
-      {room.summary && <p className={s.summary}>{room.summary}</p>}
-      <p className={s.born}>
-        {moved
-          ? `${room.birthCountryName}에서 태어나 ${room.deathCountryName}에서 잠들었어요.`
-          : `${room.birthCountryName}에서 나고 자라 그 땅에서 눈을 감았어요.`}
-      </p>
-
-      {room.happiness.length > 0 && (
-        <>
-          <div className={s.bars}>
-            {room.happiness.map((h, i) => (
-              <i key={i} style={{ height: `${Math.max(8, (h / maxHappy) * 100)}%`, opacity: 0.35 + (h / maxHappy) * 0.65 }} />
-            ))}
+          {/* 액자 위 미술관 픽처 라이트 (황동/브론즈 조명 바) */}
+          <div className={s.galleryLamp} aria-hidden="true">
+            <span className={s.lampArm} />
+            <span className={s.lampBar} />
+            <span className={s.lampBeam} />
           </div>
-          <p className={s.tiny}>한 해 한 해의 행복이에요. 위로 올라갈수록 행복했던 해예요.</p>
-        </>
-      )}
 
-      {!room.opened && room.mine && (
-        <div className={s.openBox}>
-          <p>아직 닫혀 있는 방이에요. 마지막 한마디를 남기고 추모관을 열어 주세요.</p>
-          <input
-            className="input"
-            value={message}
-            maxLength={100}
-            placeholder="마지막 한마디 (100자)"
-            onChange={(e) => { setMessage(e.target.value); if (openError) setOpenError(""); }}
-          />
-          {openError && <p className={s.writeErr} role="alert">{openError}</p>}
-          <Button
-            type="primary"
-            block
-            disabled={busy || !message.trim()}
-            onClick={() => run(async () => {
-              const res = await onOpen(message.trim());
-              if (res?.error) {
-                setOpenError(res.error);
-                setMessage(""); // 입력칸을 처음처럼 비움
-              }
-            })}
-          >
-            추모관 열기
-          </Button>
-        </div>
-      )}
+          {/* 3D 입체 미술관 액자 + 깊은 파스파르투 매트보드 + 회화 캔버스 */}
+          <figure className={s.artworkWrap}>
+            <div className={s.artworkFrame}>
+              <div className={s.artworkMat}>
+                <div className={s.artworkBevel}>
+                  <div className={s.artworkCanvas}>
+                    {/* 회화 배경 SVG (라이트: 노을빛 풍경 / 다크: 밤하늘 별빛 풍경 자동 전환) */}
+                    <svg className={s.canvasBg} viewBox="0 0 160 200" preserveAspectRatio="none" aria-hidden="true">
+                      <defs>
+                        <linearGradient id={`artSky-${room.lifeId}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="var(--art-sky-1)" />
+                          <stop offset="58%" stopColor="var(--art-sky-2)" />
+                          <stop offset="100%" stopColor="var(--art-sky-3)" />
+                        </linearGradient>
+                        <radialGradient id={`artGlow-${room.lifeId}`} cx="50%" cy="44%" r="42%">
+                          <stop offset="0%" stopColor="var(--art-glow)" stopOpacity="0.9" />
+                          <stop offset="100%" stopColor="var(--art-glow)" stopOpacity="0" />
+                        </radialGradient>
+                      </defs>
+                      <rect width="160" height="200" fill={`url(#artSky-${room.lifeId})`} />
+                      {/* 아치형 클래식 초상 빛무리 */}
+                      <circle cx="80" cy="78" r="56" fill={`url(#artGlow-${room.lifeId})`} />
+                      <circle cx="118" cy="42" r="14" fill="var(--art-orb)" opacity="0.85" />
+                      {/* 은은한 구름 / 별빛 점 */}
+                      <g fill="var(--art-speck)" opacity="0.65">
+                        <rect x="24" y="24" width="2" height="2" />
+                        <rect x="48" y="18" width="2" height="2" />
+                        <rect x="92" y="26" width="2" height="2" />
+                        <rect x="136" y="30" width="2" height="2" />
+                        <rect x="34" y="54" width="2" height="2" />
+                        <rect x="128" y="64" width="2" height="2" />
+                      </g>
+                      <g fill="var(--art-cloud)" opacity="0.55">
+                        <rect x="16" y="42" width="32" height="4" rx="2" />
+                        <rect x="22" y="38" width="20" height="4" rx="2" />
+                        <rect x="96" y="58" width="38" height="4" rx="2" />
+                        <rect x="106" y="54" width="22" height="4" rx="2" />
+                      </g>
+                      {/* 먼 산 · 언덕 실루엣 */}
+                      <path d="M0 144 Q42 120 84 138 T160 132 L160 200 L0 200 Z" fill="var(--art-hill-1)" />
+                      <path d="M0 156 Q48 138 98 152 T160 148 L160 200 L0 200 Z" fill="var(--art-hill-2)" />
+                      {/* 캐릭터가 딛고 선 회화 바닥면 */}
+                      <rect x="0" y="164" width="160" height="36" fill="var(--art-ground)" />
+                      <ellipse cx="80" cy="174" rx="34" ry="6" fill="var(--art-shadow)" opacity="0.28" />
+                    </svg>
 
-      {room.opened && (
-        <div className={s.candleBox}>
-          <div className={s.shelf}>
-            {Array.from({ length: CANDLE_COUNT }, (_, i) => (
-              <span key={i} className={`${s.candle} ${i < lit ? s.on : ""}`} style={{ height: 22 + ((i * 7) % 4) * 6 }} />
-            ))}
-          </div>
-          <p>
-            {room.tributeCount === 0
-              ? "아직 아무도 촛불을 켜지 않았어요."
-              : `${room.tributeCount}명이 촛불을 켜 두었어요.`}
-            {room.viewCount != null && <><br /><small>👁 다녀간 사람 {room.viewCount.toLocaleString()}명</small></>}
-          </p>
-          <Button type="primary" disabled={busy || room.myCandle} onClick={() => run(onCandle)}>
-            {room.myCandle ? "촛불을 켰어요" : "촛불 켜기"}
-          </Button>
-          {room.mine && onCloseRoom && (
-            askClose ? (
-              <div className={s.closeAsk}>
-                <small>달린 방명록과 촛불도 함께 지워져요. 정말 닫을까요?</small>
-                <div className="row" style={{ justifyContent: "center", gap: "var(--sp-1)" }}>
-                  <Button size="sm" disabled={busy} onClick={() => setAskClose(false)}>취소</Button>
-                  <Button size="sm" type="danger" disabled={busy} onClick={() => run(async () => { await onCloseRoom(); setAskClose(false); })}>
-                    추모관 닫기
-                  </Button>
+                    {/* 캔버스 속 주인공 초상 */}
+                    <MemorialPortrait
+                      gender={film?.film?.life?.gender}
+                      age={room.deathAge}
+                      costume={film?.wear}
+                      showRide
+                      className={s.heroFace}
+                    />
+
+                    {/* 캔버스 결 + 우측 하단 작은 서명 연도 */}
+                    <span className={s.canvasGrain} aria-hidden="true" />
+                    <span className={s.canvasSign} aria-hidden="true">
+                      {room.birthYear}–{room.deathYear}
+                    </span>
+                  </div>
                 </div>
               </div>
-            ) : (
-              <div style={{ marginTop: "var(--sp-2)" }}>
-                <Button size="sm" type="ghost" disabled={busy} onClick={() => setAskClose(true)}>
-                  내 추모관 닫기
+            </div>
+
+            {/* 액자 아래 액션 버튼 도크 (꽃 남기기 · 스토리 · 인생 기록 · 공유) */}
+            <div className={s.heroActs}>
+              <Button className={`${s.bsBtn} ${s.ctaGlass}`} onClick={() => onStory(0)} disabled={works.length === 0}>
+                <IconPlay />
+                <span>스토리로 보기</span>
+                {works.length > 0 && <span className={s.btnPillSub}>{works.length}</span>}
+              </Button>
+              <Button className={`${s.bsBtn} ${s.subAction}`} onClick={onRecord}>
+                <IconBook />
+                <span>인생 기록</span>
+              </Button>
+              {room.mine && (
+                <Button className={`${s.bsBtn} ${s.subAction} ${s.shareFull}`} onClick={onShare}>
+                  <IconShare />
+                  <span>카카오톡 공유</span>
                 </Button>
-              </div>
-            )
-          )}
+              )}
+            </div>
+          </figure>
         </div>
-      )}
-    </Panel>
+      </div>
+
+      {/* 오른쪽: 전시 소개 · 통계 · 타임라인 · 액션 */}
+      <div className={s.heroText}>
+        <p className={s.eyebrow}>
+          RETROSPECTIVE · 회고전
+          <span className={room.opened ? s.live : s.ready}>{room.opened ? "전시 중" : "전시 준비 중"}</span>
+        </p>
+        <h1 className={s.heroTitle}>
+          {room.name}
+          <span className={s.heroYears}>{room.birthYear} – {room.deathYear}</span>
+        </h1>
+
+        {/* 정보 칩: 나이 · 나라 · 한 일 */}
+        <ul className={s.heroChips}>
+          <li>⏳ {room.deathAge}세</li>
+          <li>🌏 {moved ? `${room.birthCountryName} → ${room.deathCountryName}` : room.birthCountryName}</li>
+          {room.summary && <li>✦ {room.summary}</li>}
+        </ul>
+
+        {/* 입구에 건 한 줄 소개 — 글래스 에디토리얼 노트 */}
+        {room.message && (
+          <blockquote className={s.heroQuote}>
+            <span className={s.quoteOrb} aria-hidden="true">“</span>
+            <div className={s.quoteContent}>
+              <span className={s.quoteEyebrow}>CURATOR&apos;S NOTE · 입구 한마디</span>
+              <p className={s.quoteBody}>{room.message}</p>
+            </div>
+          </blockquote>
+        )}
+
+        {/* 헌화 꽃 정원 칸 — 꽃을 누르면 이 공간 안에 꽃이 하나씩 피어남 */}
+        {room.opened && (
+          <div className={s.flowerGarden} role="region" aria-label="관람객이 남긴 꽃 공간">
+            <div className={s.gardenHead}>
+              <div className={s.gardenTitle}>
+                <span className={s.gardenIcon}><IconFlower /></span>
+                <b>꽃이 피어나는 자리</b>
+                <span className={s.gardenCount}>{room.tributeCount.toLocaleString()}송이</span>
+              </div>
+              {/* 꽃 남기기 (한 사람당 한 번 — 남긴 뒤에는 다시 못 누름) */}
+              <Button
+                type="primary"
+                size="sm"
+                className={`${s.gardenBtn} ${room.myCandle ? s.flowerDone : ""}`}
+                disabled={busy || room.myCandle}
+                onClick={() => run(onFlower)}
+              >
+                <IconFlower />
+                <span>{room.myCandle ? "꽃을 남겼어요" : "꽃 남기기"}</span>
+              </Button>
+            </div>
+
+            <div
+              className={`${s.gardenCanvas} ${room.myCandle ? "" : s.gardenCanPlant}`}
+              onClick={() => !busy && !room.myCandle && run(onFlower)}
+              role="button"
+              tabIndex={room.myCandle ? -1 : 0}
+              aria-disabled={room.myCandle}
+              onKeyDown={(e) => {
+                if (!busy && !room.myCandle && (e.key === "Enter" || e.key === " ")) {
+                  e.preventDefault();
+                  run(onFlower);
+                }
+              }}
+              aria-label={room.myCandle ? "이미 꽃을 남겼어요" : "눌러서 꽃다발 남기기"}
+            >
+              {/* 전시장 + 주인공 (꽃을 남기면 그 사람 캐릭터가 꽃다발을 들고 걸어옴) */}
+              <MemorialGarden
+                count={room.tributeCount}
+                seed={room.lifeId || 1}
+                gender={film?.film?.life?.gender}
+                age={room.deathAge}
+                costume={film?.wear}
+                givers={givers}
+                art={art}
+              />
+
+              {!room.myCandle && <span className={s.gardenHint}>+ 눌러서 꽃다발 남기기</span>}
+            </div>
+          </div>
+        )}
+
+        {/* 안 열린 내 전시: 한 줄 소개 쓰고 열기 */}
+        {!room.opened && room.mine && (
+          <div className={s.openBox}>
+            <p>아직 나만 볼 수 있는 전시예요. 입구에 걸 한 줄 소개를 쓰고 전시를 열어 주세요.</p>
+            <div className={s.openRow}>
+              <input
+                className="input"
+                value={message}
+                maxLength={100}
+                placeholder="한 줄 소개 (100자)"
+                onChange={(e) => { setMessage(e.target.value); if (openError) setOpenError(""); }}
+                onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submitOpen()}
+              />
+              <Button type="primary" disabled={busy || !message.trim()} onClick={submitOpen}>
+                전시 열기
+              </Button>
+            </div>
+            {openError && <p className={s.writeErr} role="alert">{openError}</p>}
+          </div>
+        )}
+
+        {/* 열린 내 전시: 닫기 */}
+        {room.opened && room.mine && (
+          askClose ? (
+            <div className={s.closeAsk}>
+              <small>관람객 방명록과 꽃다발도 함께 지워져요. 정말 닫을까요?</small>
+              <Button size="sm" disabled={busy} onClick={() => setAskClose(false)}>취소</Button>
+              <Button size="sm" type="danger" disabled={busy} onClick={() => run(async () => { await onCloseRoom(); setAskClose(false); })}>
+                전시 닫기
+              </Button>
+            </div>
+          ) : (
+            <button type="button" className={s.textBtn} disabled={busy} onClick={() => setAskClose(true)}>내 전시 닫기</button>
+          )
+        )}
+      </div>
+    </section>
   );
 }
 
