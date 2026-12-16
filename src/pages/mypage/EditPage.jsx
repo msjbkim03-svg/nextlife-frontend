@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useOutletContext } from "react-router-dom";
-import client from "../../api/api";
+import client, { logout } from "../../api/api";
 import Button from "../../common/ui/Button";
 import Modal from "../../common/ui/Modal";
 import { formatPhone } from "../../utils/phone";
@@ -192,9 +192,7 @@ function EditPage() {
       });
       // 비밀번호를 바꿨으면 예전 토큰은 더 못 씀 → 로그아웃하고 새 비밀번호로 다시 로그인
       if (pwChanging) {
-        localStorage.removeItem("token");
-        localStorage.removeItem("nickname");
-        localStorage.removeItem("memberRole");
+        await logout(); // 서버의 Refresh 쿠키도 지움 (서버도 비밀번호 버전이 달라서 어차피 거절함)
         navi("/login", { state: { message: "비밀번호를 바꿨어요. 새 비밀번호로 다시 로그인해 주세요." } });
         return;
       }
@@ -235,10 +233,8 @@ function EditPage() {
   const sendWithdraw = async (payload) => {
     try {
       await client.post("/api/members/me/withdraw", payload);
-      // 로그인 토큰 지우고 메인으로 (비회원 guestToken 은 그대로)
-      localStorage.removeItem("token");
-      localStorage.removeItem("nickname");
-      localStorage.removeItem("memberRole");
+      // 로그인 토큰(+ 서버의 Refresh 쿠키) 지우고 메인으로 (비회원 guestToken 은 그대로)
+      await logout();
       navi("/");
     } catch (err) {
       setConfirmOpen(false);

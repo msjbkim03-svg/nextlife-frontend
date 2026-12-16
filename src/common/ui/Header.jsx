@@ -3,12 +3,15 @@
 // 로그인 했을 때:   시작하기 · 추모관 · 내 인생들 (· 관리자) | 닉네임 님 · [남은시간] · [집] · 로그아웃
 // 내 인생들 → /lives (전생 기록 · 특성 강화)
 // [집] 버튼  → /my          (마이페이지 · 개인정보 수정)
-// 로그인 정보는 localStorage(token, nickname, memberRole)에서 읽어요 (민승 Header 로직 그대로)
 // 휴대폰(640px 이하, 12/11 모바일 고도화): 위 메뉴는 숨기고 화면 아래에 탭 바 (시작 · 추모관 · 내 인생 · 마이/로그인)
 //   진행·출생·관리자·로그인 창처럼 자기 아래 버튼이 있는 화면에서는 탭 바를 숨김
+// 로그인 정보는 localStorage(token, nickname, memberRole, loginExp)에서 읽어요 (민승 Header 로직 그대로)
+// v3: 남은 시간 = Access 토큰(30분)이 아니라 로그인 최종 만료(Refresh 14일)까지
+//     Access 는 만료되면 api.js 가 Refresh 쿠키로 알아서 새로 받음
 import { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import Button from './Button';
+import { clearLogin, logout } from '../../api/api';
 import StarIcon from './StarIcon';
 import './ui.css';
 
@@ -29,9 +32,18 @@ function getTokenTimes(token) {
   }
 }
 
-// 남은 초를 "2:59:42" 또는 "59:42" 모양으로 변환
+// 로그인 최종 만료 시각(ms): loginExp (예전 방식으로 로그인해 없으면 토큰의 exp)
+function getLoginExp(token) {
+  const saved = Number(localStorage.getItem('loginExp'));
+  if (saved) return saved;
+  return getTokenTimes(token)?.exp || null;
+}
+
+// 남은 초를 "13일 23시간" 또는 "2:59:42" 또는 "59:42" 모양으로 변환
 function formatLeft(sec) {
   const s = Math.max(0, Math.floor(sec));
+  const d = Math.floor(s / 86400);
+  if (d > 0) return `${d}일 ${Math.floor((s % 86400) / 3600)}시간`;
   const h = Math.floor(s / 3600);
   const m = Math.floor((s % 3600) / 60);
   const r = s % 60;
@@ -56,25 +68,25 @@ function Header() {
   const nickname = localStorage.getItem('nickname');
   const isAdmin = localStorage.getItem('memberRole') === 'ADMIN';
 
-  // 로그인 토큰 남은 시간(초) — 1초마다 갱신, New-Token 자동 연장·타 탭 로그아웃도 즉시 반영
-  // 로그인 직후 첫 렌더에서 예전 now 값이 쓰여 남은 시간이 3시간을 초과해 튀지 않도록 iat 하한 보정
+  // 로그인 남은 시간(초) — 1초마다 갱신, 타 탭 로그아웃도 즉시 반영
+  // 로그인 직후 첫 렌더에서 예전 now 값이 쓰여 남은 시간이 튀지 않도록 iat 하한 보정
   const [now, setNow] = useState(() => Date.now());
   const tokenTimes = getTokenTimes(token);
+  const loginExp = token ? getLoginExp(token) : null;
   const effectiveNow = tokenTimes?.iat ? Math.max(now, tokenTimes.iat) : now;
-  const leftSec = token && tokenTimes?.exp ? Math.max(0, Math.floor((tokenTimes.exp - effectiveNow) / 1000)) : null;
+  const leftSec = token && loginExp ? Math.max(0, Math.floor((loginExp - effectiveNow) / 1000)) : null;
 
   useEffect(() => {
     if (!token) return;
 
     const tick = () => {
       const currentToken = localStorage.getItem('token');
-      const currentExp = getTokenTimes(currentToken)?.exp;
+      const currentExp = currentToken ? getLoginExp(currentToken) : null;
       const currentNow = Date.now();
       if (currentToken && (!currentExp || currentExp <= currentNow)) {
-        // 만료·손상 시 로그인 정보 정리 후 회원 전용 화면이면 로그인 만료 화면으로 이동
-        localStorage.removeItem('token');
-        localStorage.removeItem('nickname');
-        localStorage.removeItem('memberRole');
+        // 로그인 최종 만료(14일) 시 로그인 정보 정리 후 회원 전용 화면이면 로그인 만료 화면으로 이동
+        // ※ Access 토큰(30분) 만료는 여기서 다루지 않음 (api.js 가 알아서 새로 받음)
+        clearLogin();
         const p = window.location.pathname;
         if (p.startsWith('/my') || p.startsWith('/life') || p.startsWith('/quest') || p.startsWith('/admin')) {
           window.location.href = '/login?expired=1';
@@ -93,12 +105,10 @@ function Header() {
     };
   }, [token, location.pathname]);
 
-  // 로그아웃: 저장해 둔 토큰·닉네임·권한을 지우고 메인으로 새로 이동 (화면에 남아 있던 회원 이어하기 상태도 비움)
-  // (비회원 임시 토큰 guestToken 은 다른 키라서 지우지 않음)
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('nickname');
-    localStorage.removeItem('memberRole');
+  // 로그아웃: 서버의 Refresh 토큰(쿠키)을 지우고, 저장해 둔 토큰·닉네임·권한을 지우고 메인으로 새로 이동
+  // (화면에 남아 있던 회원 이어하기 상태도 비움, 비회원 임시 토큰 guestToken 은 다른 키라서 지우지 않음)
+  const handleLogout = async () => {
+    await logout();
     window.location.href = '/';
   };
 
@@ -143,7 +153,7 @@ function Header() {
               {leftSec !== null && (
                 <span
                   className={'header-timer' + (leftSec <= 300 ? ' warn' : '')}
-                  title="로그인 남은 시간 (활동 시 자동 연장)"
+                  title="로그인 남은 시간 (지나면 다시 로그인)"
                 >
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
