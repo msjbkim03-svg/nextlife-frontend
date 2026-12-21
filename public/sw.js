@@ -27,13 +27,15 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return; // API · 지도 · 외부 글꼴은 그대로
 
-  // 화면 이동 (/, /play, /result/123 ...) : 네트워크 먼저, 끊기면 저장된 index.html
+  // 화면 이동 (/, /play, /result/123 ...) : 네트워크 먼저, 끊기면 저장된 index.html (정상 HTML 응답만 캐시)
   if (req.mode === 'navigate') {
     event.respondWith(
       fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }) // 브라우저 캐시도 건너뛰고 서버에 확인 → 배포하면 바로 새 화면
         .then((res) => {
-          const copy = res.clone();
-          caches.open(SHELL).then((c) => c.put('/index.html', copy));
+          if (res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+            const copy = res.clone();
+            event.waitUntil(caches.open(SHELL).then((c) => c.put('/index.html', copy)));
+          }
           return res;
         })
         .catch(() => caches.match('/index.html'))
@@ -47,7 +49,7 @@ self.addEventListener('fetch', (event) => {
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
         if (res.ok) {
           const copy = res.clone();
-          caches.open(ASSETS).then((c) => c.put(req, copy));
+          event.waitUntil(caches.open(ASSETS).then((c) => c.put(req, copy)));
         }
         return res;
       }))
@@ -55,7 +57,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 그 밖의 같은 주소 파일 (아이콘, 그림, 공유 배너) : 저장된 것 먼저, 뒤에서 새로 받아 둠
+  // 그 밖의 같은 주소 파일 (아이콘, 그림, 공유 배너) : 저장된 것 먼저, 뒤에서 새로 받아 둠 (미스 시 undefined 반환 방지)
   event.respondWith(
     caches.match(req).then((hit) => {
       const net = fetch(req).then((res) => {
@@ -64,8 +66,12 @@ self.addEventListener('fetch', (event) => {
           caches.open(SHELL).then((c) => c.put(req, copy));
         }
         return res;
-      }).catch(() => hit);
-      return hit || net;
+      });
+      if (hit) {
+        event.waitUntil(net.catch(() => {}));
+        return hit;
+      }
+      return net;
     })
   );
 });

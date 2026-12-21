@@ -42,8 +42,11 @@ function Footer() {
         try {
           await client.get('/api/engine/current', { params: { guestToken } }); // 200 = 진행 중인 인생 있음
           if (!window.confirm('진행 중인 인생이 있어요. 새로 태어나면 그 인생은 끝나요. 새로 태어날까요?')) return;
-        } catch {
-          // 404 = 진행 중인 인생 없음 → 바로 진행
+        } catch (err) {
+          // 404 = 진행 중인 인생 없음 → 바로 진행 / 그 밖의 오류(500·네트워크 등)는 사용자에게 확인
+          if (err?.response?.status !== 404) {
+            if (!window.confirm('진행 중인 인생이 있는지 확인하지 못했어요. 그래도 새로 태어날까요?')) return;
+          }
         }
       }
       navigate('/quest', { state: { decade } });
@@ -79,11 +82,15 @@ function Footer() {
           <div className="site-foot-col site-foot-src">
             <b>데이터 출처</b>
             <span>유엔 세계인구전망 2024 (생명표 포함, CC BY 3.0 IGO) · 세계은행 공개 통계 (CC BY 4.0) · Gapminder (CC BY 4.0) · UCDP/PRIO 무력분쟁 자료 (CC BY 4.0) · 사망 원인 비율: IHME 세계질병부담 연구 2023 · 각국 역사 자료</span>
-            <span>기획 참고: <a href="https://1in8b.life" target="_blank" rel="noreferrer">80억 분의 1 (1in8b.life)</a></span>
-            <span>게임 속 인물과 사건은 통계를 바탕으로 만든 가상의 이야기예요.</span>
+          </div>
+        </div>
+        {/* 하단 법적·안내 바: 오른쪽 칸에 몰려 있던 안내·약관·저작권을 가로 한 줄로 분리해 3열 높이 균형 맞춤 */}
+        <div className="site-foot-bottom">
+          <span>게임 속 인물과 사건은 통계를 바탕으로 만든 가상의 이야기예요.</span>
+          <span className="site-foot-meta">
             <span className="site-foot-legal"><Link to="/terms">이용약관</Link> · <Link to="/privacy"><b>개인정보처리방침</b></Link></span>
             <span className="site-foot-copy">© 2026 환승인생 팀</span>
-          </div>
+          </span>
         </div>
       </div>
     </footer>

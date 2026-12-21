@@ -197,11 +197,11 @@ function Header() {
         <Link to="/memorial" className={'tabbar-i' + (onMemorial ? ' on' : '')} aria-current={onMemorial ? 'page' : undefined}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <path d="M12 3c1.6 2 2 3.3 2 4.2a2 2 0 0 1-4 0C10 6.3 10.4 5 12 3z" />
-            <rect x="8.5" y="10" width="7" height="10" rx="1" />
-            <path d="M6 20h12" />
+            <rect x="3" y="4" width="18" height="16" rx="2" />
+            <circle cx="9" cy="10" r="1.5" />
+            <path d="M21 15l-4.5-4.5L9 18" />
           </svg>
-          <span>추모관</span>
+          <span>전시회</span>
         </Link>
         <Link to="/life/lives" className={'tabbar-i' + (onLives ? ' on' : '')} aria-current={onLives ? 'page' : undefined}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"

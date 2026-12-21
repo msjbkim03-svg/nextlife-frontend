@@ -21,7 +21,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import DecisionModal from './DecisionModal';
 import { autoWaitSec, autoPickOf } from './autoPick';
-import { ro } from '../../engine/play/lifeText';
+import { ro, wonStr } from '../../engine/play/lifeText';
 import './ui.css';
 
 const FATE_MS = 700;   // '자동으로 선택하기' 단추로 고른 선택지를 보여 주는 시간
@@ -51,13 +51,8 @@ const effLine = (c) => {
   return out.join(' · ');
 };
 
-// 돈은 한국 체감 원으로 (krw = 엔진 life.krwPerUsd, 없으면 720)
-const wonOf = (krw) => (v) => {
-  const w = Math.abs(v || 0) * (krw || 720);
-  if (w >= 1e8) return (w >= 1e9 ? Math.round(w / 1e8).toLocaleString() : String(Math.round(w / 1e7) / 10)) + '억 원';
-  if (w >= 1e4) return Math.round(w / 1e4).toLocaleString() + '만 원';
-  return (Math.round(w / 100) * 100).toLocaleString() + '원';
-};
+// 돈은 한국 체감 원으로 (krw = 엔진 life.krwPerUsd, 없으면 720 · wonStr 반올림 경계 보정 재사용)
+const wonOf = (krw) => (v) => wonStr(Math.abs(Number(v) || 0) * (krw || 720));
 
 // 운에 맡길 때 고를 후보: 고를 수 있는 것, 대출 없는 것 우선
 const fateCandidates = (choices, costs) => {
@@ -171,7 +166,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
           { key: 'back', title: '다시 고르기' },
         ]}
         onPick={(o) => {
-          if (o.key === 'back') { setNaming(null); setPetName(''); nameRef.current = ''; return; }
+          if (o.key === 'back') { setNaming(null); setPetName(''); nameRef.current = ''; setStopped(true); return; }
           if (onChoose) onChoose(naming, nm || undefined);
         }}
         busy={busy}
@@ -202,7 +197,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
           if (!k.ok) note = `돈이 모자라요. 내 돈으로 ${usd(k.need)}은 있어야 해요.`;
           else if (k.loan > 0) {
             sub += ` · 대출 ${usd(k.loan)} (이자 약 ${usd(k.interest)})`;
-            confirm = `대출 ${usd(k.loan)}을 받아요. 한 번 더 누르면 결정됩니다.`;
+            confirm = `대출 ${usd(k.loan)}을 받아요. 한 번 더 누르면 결정돼요.`;
           }
         }
         if (m) sub = sub ? `${m[2]} · ${sub}` : m[2];

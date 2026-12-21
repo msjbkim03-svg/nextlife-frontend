@@ -7,7 +7,7 @@
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#e6ebf1",
   "theme_color": "#e6ebf1",
   "categories": ["games", "education", "simulation"],

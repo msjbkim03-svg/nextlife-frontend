@@ -3,7 +3,7 @@
 import './ui.css';
 
 function BarRow({ label, value, max, unit = '' }) {
-  const pct = max > 0 ? Math.round((value / max) * 100) : 0;
+  const pct = max > 0 && Number.isFinite(Number(value)) ? Math.max(0, Math.min(100, Math.round((Number(value) / max) * 100))) : 0;
   return (
     <div className="bar-row">
       <span>{label}</span>

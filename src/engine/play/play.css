@@ -220,6 +220,7 @@
 .shop-b:disabled { opacity: 0.5; cursor: default; }
 @media (max-width: 560px) {
   .shop-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .shop-row:not(.inv) .shop-nm { grid-column: 1 / -1; }
   .shop-pr { grid-column: 1; }
   .shop-why { white-space: normal; }
 }
@@ -553,7 +554,7 @@
 .dk-rhythm.need .dk-rhythm-h small { color: var(--pick-ink); font-weight: 700; }
 .dk-rhythm-baby { align-self: center; font-size: 13px; color: var(--ink-sub); }
 .dk-rhythm-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-.dk-rhythm-list { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.dk-rhythm-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(116px, 1fr)); gap: 8px; }
 .dk-rh {
   position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0;
   padding: 6px 10px 7px; border-radius: 12px; border: 1px solid var(--line);
@@ -714,7 +715,7 @@
 .dk-kin-face.pet { align-items: center; background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--yellow) 16%, var(--panel-2)), var(--panel-2)); }
 .dk-kin-face.pet .v-pet-fig { width: 30px; height: auto; image-rendering: pixelated; }
 .dk-pet-emoji { font-size: 22px; line-height: 1; }
-.dk-kin-role { justify-self: start; font-size: 11px; font-weight: 700; color: var(--pick-ink); }
+.dk-kin-role { justify-self: start; padding-right: 54px; font-size: 11px; font-weight: 700; color: var(--pick-ink); }
 .dk-kin-nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; line-height: 1.3; }
 .dk-kin-nm b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dk-kin-nm span { flex: none; font-family: var(--font-mono); font-size: 12.5px; color: var(--ink-sub); }
@@ -850,7 +851,8 @@
 }
 .pk-book-top, .pk-book-nav { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 2px; color: #dce6f5; }
 .pk-book-nav { justify-content: center; gap: 12px; font-size: 12px; font-weight: 700; }
-.pk-book-t { font-family: var(--font-display); font-size: 17px; color: #f2d99b; }
+.pk-book-t { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; min-width: 0; font-family: var(--font-display); font-size: 17px; color: #f2d99b; }
+.pk-book-sub { font-family: var(--font-body); font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: var(--radius-pill); background: rgba(242, 217, 155, 0.16); border: 1px solid rgba(242, 217, 155, 0.35); color: #f2d99b; white-space: nowrap; }
 .pk-btn { flex: none; padding: 5px 13px; border-radius: var(--radius-pill); border: 1px solid rgba(235, 206, 144, 0.45); background: rgba(255, 255, 255, 0.09); color: #f4f7fc; font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
 .pk-btn:hover:not(:disabled) { background: rgba(255, 255, 255, 0.2); border-color: #f2d99b; }
 .pk-btn:disabled { opacity: 0.4; cursor: default; }
@@ -863,6 +865,20 @@
   background: var(--paper); color: var(--pen);
 }
 [data-theme='dark'] .pk-page { --paper: #f4f0e4; }
+/* 0~5세 육아 수첩 쪽: 가족이 적어 둔 따뜻한 크림 수첩 톤 */
+.pk-page.is-baby { --pen: #3f2f26; --paper: #fffaf0; }
+[data-theme='dark'] .pk-page.is-baby { --paper: #f3ece0; }
+.pk-page.is-baby .pk-meta { border-color: #5b4638; }
+.pk-page.is-baby .pk-meta span + span { border-left-color: #5b4638; }
+.pk-page.is-baby .pk-draw { border-color: #5b4638; }
+.pk-page.is-baby .pk-lines { background: repeating-linear-gradient(transparent 0 29px, #e2ccb5 29px 30px); }
+.pk-page.is-baby .pk-lines li b { color: #b94a2c; }
+.pk-page.is-baby .pk-lines li .pk-voice { color: #8b5a3c; }
+.pk-baby-note {
+  margin: -2px 0 0; padding: 5px 9px; border-radius: 8px;
+  background: rgba(185, 130, 80, 0.1); border: 1px dashed rgba(155, 105, 65, 0.38);
+  font-size: 11.5px; line-height: 1.4; color: #7a5238;
+}
 .pk-meta { display: flex; justify-content: space-between; gap: 8px; border: 2px solid #3a3440; font-size: 13px; }
 .pk-meta span { padding: 4px 10px; white-space: nowrap; }
 .pk-meta span + span { border-left: 2px solid #3a3440; }
@@ -994,6 +1010,8 @@
   .pk-page { padding: 12px 12px 10px; }
   .pk-meta { flex-wrap: wrap; font-size: 11.5px; }
   .pk-meta span { padding: 4px 7px; }
+  .pk-meta span + span { border-left: 0; border-top: 1px solid #3a3440; width: 100%; }
+  .pk-page.is-baby .pk-meta span + span { border-top-color: #5b4638; }
   .pk-meta b { font-size: 13.5px; }
   .dk-row-3 .dk-p-cty .dk-cty > div { flex-direction: column; align-items: flex-start; gap: 1px; }
   .dk-diarycell { padding: 8px; border-radius: 18px; }

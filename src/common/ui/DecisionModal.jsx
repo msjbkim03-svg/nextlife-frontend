@@ -54,7 +54,7 @@ function DecisionModal({ open, label = '중대 결정', meta, title, text, fact,
                 {o.tag && <span className="dec-tag">{o.tag}</span>}
                 {o.sub && <small>{o.sub}</small>}
                 {o.note && <small className="dec-note">{o.note}</small>}
-                {o.armed && <small className="dec-confirm">{o.confirm || '큰 결정이에요. 한 번 더 누르면 결정됩니다.'}</small>}
+                {o.armed && <small className="dec-confirm">{o.confirm || '큰 결정이에요. 한 번 더 누르면 결정돼요.'}</small>}
               </button>
             ))}
           </div>

@@ -7,8 +7,9 @@ export const H = 144;
 
 // ───────── 색 ─────────
 export function hex(c) {
-  const h = c.replace('#', '');
-  return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+  const h = String(c || '#000000').replace('#', '');
+  if (h.length < 6) return [0, 0, 0];
+  return [parseInt(h.slice(0, 2), 16) || 0, parseInt(h.slice(2, 4), 16) || 0, parseInt(h.slice(4, 6), 16) || 0];
 }
 export const toHex = ([r, g, b]) => '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 export const mix = (a, b, k) => { const x = hex(a); const y = hex(b); return toHex(x.map((v, i) => v + (y[i] - v) * k)); };
@@ -21,7 +22,7 @@ export function rng(seed) {
   return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
 }
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
-export const seg = (t, a, b) => clamp((t - a) / (b - a));
+export const seg = (t, a, b) => (a === b ? (t >= b ? 1 : 0) : clamp((t - a) / (b - a)));
 export const ease = (x) => x * x * (3 - 2 * x);
 export const lerp = (a, b, k) => a + (b - a) * k;
 export const wave = (t, per, amp = 1, ph = 0) => Math.sin((t / per + ph) * Math.PI * 2) * amp;

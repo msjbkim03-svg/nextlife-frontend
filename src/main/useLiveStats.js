@@ -17,8 +17,15 @@ export function useAsiaCounter() {
   const [now, setNow] = useState(openedAt);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 150);
-    return () => clearInterval(id);
+    const id = setInterval(() => {
+      if (!document.hidden) setNow(Date.now());
+    }, 150);
+    const onVis = () => { if (!document.hidden) setNow(Date.now()); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
   const midnight = new Date(now);

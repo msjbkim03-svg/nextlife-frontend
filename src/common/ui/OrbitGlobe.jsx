@@ -384,6 +384,7 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
     const resize = () => {
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       const w = box.clientWidth;
+      if (!w) return;
       const scale = w / W;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(((w * H) / W) * dpr);
@@ -428,7 +429,7 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(base, 0, 0);
+      if (base.width > 0 && base.height > 0) ctx.drawImage(base, 0, 0);
       ctx.restore();
       drawLive(ctx, s.cur, now, b, d, paths);
 
@@ -454,6 +455,7 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
+      st.current.cleanupDrag?.();
     };
   }, []);
 
@@ -474,11 +476,20 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
     if (e.button !== 0) return;
     if (e.target.closest('.orbit-mark')) return; // 궤도 점 버튼은 onClick으로 따로 처리
     const s = st.current;
+    s.cleanupDrag?.();
     s.anim = null;
     s.drag = { x: e.clientX, cur: s.cur, moved: 0 };
 
+    const cleanup = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
+      s.cleanupDrag = null;
+    };
     const move = (ev) => {
+      if (!boxRef.current || !s.drag) return;
       const w = boxRef.current.clientWidth;
+      if (!w) return;
       const dx = ev.clientX - s.drag.x;
       s.drag.moved = Math.max(s.drag.moved, Math.abs(dx));
       const n = dataRef.current.decades.length;
@@ -492,25 +503,35 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
         if (cb) cb(decs[near]); // 끄는 동안에도 왼쪽 글자가 같이 바뀜
       }
     };
+    const snap = () => {
+      const n = dataRef.current.decades.length;
+      s.target = Math.max(0, Math.min(n - 1, Math.round(s.cur)));
+      s.anim = { from: s.cur, to: s.target, start: performance.now(), dur: 280 };
+    };
+    const cancel = () => {
+      cleanup();
+      s.drag = null;
+      snap();
+    };
     const up = (ev) => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
+      cleanup();
       const d = s.drag;
       s.drag = null;
-      if (d.moved < 6) {
+      if (!d) return;
+      if (d.moved < 6 && boxRef.current) {
         // 그냥 누름: 지구본 중심보다 왼쪽이면 이전 시대, 오른쪽이면 다음 시대
         const rect = boxRef.current.getBoundingClientRect();
         const center = rect.left + rect.width * (CX / W);
         pick(s.target + (ev.clientX < center ? -1 : 1));
       } else {
         // 끌다 놓음: 가장 가까운 시대에 착 붙기
-        const n = dataRef.current.decades.length;
-        s.target = Math.max(0, Math.min(n - 1, Math.round(s.cur)));
-        s.anim = { from: s.cur, to: s.target, start: performance.now(), dur: 280 };
+        snap();
       }
     };
+    s.cleanupDrag = cleanup;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
   };
 
   const onKeyDown = (e) => {
@@ -524,7 +545,7 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
         aria-label="태어날 시대 고르기. 좌우 방향키로도 바꿀 수 있어요"
         onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
         <canvas ref={canvasRef} className="orbit-canvas" role="img"
-          aria-label="아시아가 보이는 지구본. 금색 별은 방금 태어난 곳, 빈 원은 떠난 사람" />
+          aria-label="아시아가 보이는 지구본. 금색 별은 방금 태어난 곳, 흩어지는 별가루는 떠난 사람" />
         {decades.map((d, i) => (
           <button key={d} ref={(el) => { markRefs.current[i] = el; }} type="button" className="orbit-mark"
             aria-label={d + '년대'} tabIndex={-1} onClick={() => pick(i)}>

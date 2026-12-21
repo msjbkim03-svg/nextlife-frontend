@@ -874,7 +874,7 @@ html { scrollbar-gutter: stable; }
   transition: background 0.15s var(--ease);
 }
 .site-foot-start:hover { background: var(--light-hover); }
-.site-foot-body { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-5); padding: 24px 28px 26px; }
+.site-foot-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1.55fr); gap: var(--sp-5); padding: 22px 28px 20px; }
 .site-foot-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .site-foot-col b { font-size: 13px; font-weight: 600; color: var(--ink); }
 .site-foot-col p { margin: 0; font-size: 14px; line-height: 1.6; color: var(--ink-sub); word-break: keep-all; }
@@ -882,11 +882,22 @@ html { scrollbar-gutter: stable; }
 .site-foot-links a, .site-foot-links button { color: var(--ink-sub); text-decoration: none; background: none; border: 0; padding: 6px 0; font: inherit; text-align: left; cursor: pointer; width: max-content; }
 .site-foot-links a:hover, .site-foot-links button:hover { color: var(--primary); text-decoration: underline; }
 .site-foot-src { font-size: 13px; line-height: 1.6; color: var(--ink-light); word-break: keep-all; }
-.site-foot-copy { font-family: var(--font-mono); }
+.site-foot-bottom {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px;
+  padding: 13px 28px; border-top: 1px solid var(--line);
+  background: color-mix(in srgb, var(--panel-2) 55%, var(--panel));
+  font-size: 12.5px; line-height: 1.5; color: var(--ink-light); word-break: keep-all;
+}
+.site-foot-meta { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
+.site-foot-legal { color: var(--ink-sub); }
+.site-foot-legal b { font-weight: 600; color: var(--ink); }
+.site-foot-copy { font-family: var(--font-mono); white-space: nowrap; }
 /* 12/14: 약관·처리방침 링크, 기획 참고 링크 */
 .site-foot-legal a, .site-foot-src a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.site-foot-legal a:hover, .site-foot-src a:hover { color: var(--primary); }
 @media (max-width: 760px) {
   .site-foot { padding: var(--sp-4) var(--sp-3) var(--sp-5); }
   .site-foot-band { padding: 14px 18px 14px 20px; }
-  .site-foot-body { grid-template-columns: 1fr; gap: var(--sp-4); padding: 20px 18px 22px; }
+  .site-foot-body { grid-template-columns: 1fr; gap: var(--sp-4); padding: 18px 18px 20px; }
+  .site-foot-bottom { padding: 12px 18px; gap: 6px 12px; font-size: 12px; }
 }

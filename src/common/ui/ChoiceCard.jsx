@@ -5,7 +5,7 @@ import './ui.css';
 
 function ChoiceCard({ title, tag, desc, on, onClick }) {
   return (
-    <button className={'choice-card' + (on ? ' on' : '')} onClick={onClick}>
+    <button type="button" className={'choice-card' + (on ? ' on' : '')} onClick={onClick}>
       <div className="choice-card-top">
         <span className="choice-card-title">{title}</span>
         {tag && <Badge color="gold">{tag}</Badge>}

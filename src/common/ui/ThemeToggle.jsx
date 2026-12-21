@@ -9,7 +9,7 @@ function ThemeToggle() {
   return (
     <button type="button" className="theme-toggle" aria-pressed={dark}
       aria-label="다크 모드"
-      title={dark ? '라이트 모드 (노을)' : '다크 모드 (밤하늘)'}
+      title={dark ? '라이트 모드' : '다크 모드 (밤하늘)'}
       onClick={() => setTheme(dark ? 'light' : 'dark')}>
       <span className="theme-toggle-ic" aria-hidden="true">
         {dark ? (
