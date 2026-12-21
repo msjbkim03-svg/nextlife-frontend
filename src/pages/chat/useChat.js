@@ -12,7 +12,9 @@ import client, { getFreshToken } from "../../api/api";
 import { formatErrorMsg } from "../../utils/bannedMsg";
 
 const API_BASE = import.meta.env.VITE_API_URL || `https://dev1.nextlife.now`;
-const WS_URL = import.meta.env.VITE_WS_URL || `wss://dev1.nextlife.now/ws`;
+// 웹소켓 주소: VITE_WS_URL 이 있으면 그것, 없으면 API 주소(VITE_API_URL)의 http → ws + /ws (PlayPage 와 같은 방식)
+// → 로컬에서 VITE_API_URL=http://localhost:8080 만 적어도 채팅이 배포 서버가 아니라 로컬 서버로 감
+const WS_URL = import.meta.env.VITE_WS_URL || (import.meta.env.VITE_API_URL || "https://dev1.nextlife.now").replace(/^http/, "ws") + "/ws";
 const PLACE_LIMIT = 10; // 장소별 대화 정원 (선착순 10명까지 채팅 가능, 11번째부터는 화면에 보이되 채팅만 제한)
 const BUBBLE_MS = 2000;
 const ERROR_MS = 3000;

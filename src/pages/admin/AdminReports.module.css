@@ -1,0 +1,21 @@
+/* A05 신고 관리 (표 · 검색 줄 · 버튼은 AdminMembers.module.css 를 같이 씀) */
+
+/* 내용 칸: 길면 말줄임, 누르면 전체 보기 */
+.detail {
+  display: block;
+  max-width: 220px;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-body);
+  font-size: inherit;
+  color: var(--ink);
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.detail:hover { text-decoration: underline; }
+
+.full { white-space: pre-wrap; word-break: break-all; }

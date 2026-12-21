@@ -1,0 +1,54 @@
+/* R01 신고 창 */
+.body { display: flex; flex-direction: column; gap: var(--sp-3); }
+
+.label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin: 0 0 var(--sp-2);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.count { font-size: 12px; font-weight: 400; color: var(--ink-light); }
+
+/* 회원 목록 (많으면 안에서 굴림) */
+.users {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 200px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.users li + li { border-top: 1px solid var(--line); }
+.user {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  padding: 10px 12px;
+  font-family: var(--font-body);
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+.user:hover { background: var(--panel-2); }
+.picked, .picked:hover { background: var(--primary); color: var(--on-primary); font-weight: 600; }
+.picked .age { color: var(--on-primary); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.age { flex: none; font-size: 12px; color: var(--ink-light); }
+
+.empty { margin: 0; font-size: var(--fs-sm); color: var(--ink-light); }
+
+.detail { width: 100%; min-height: 80px; padding: 8px 10px; resize: vertical; box-sizing: border-box; }
+
+.error { margin: 0; font-size: var(--fs-sm); color: var(--red); }
+
+.actions { display: flex; justify-content: flex-end; gap: var(--sp-2); }
+
+.done p { margin: 0 0 var(--sp-3); }
