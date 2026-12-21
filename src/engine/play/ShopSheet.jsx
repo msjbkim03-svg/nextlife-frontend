@@ -89,7 +89,7 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
           <b>{x.name}</b>
           <small>{x.desc}</small>
           {loan && <small className="shop-loan">{loan}</small>}
-          {isArmed && <small className="shop-confirm">대출 {won(x.loan, k)}을 받아요. 이자 약 {won(x.interest, k)}은 바로 순자산에서 빠져요. 한 번 더 누르면 사요.</small>}
+          {isArmed && <small className="shop-confirm">대출 {won(x.loan, k)}을 받아요. 이자 약 {won(x.interest || 0, k)}은 바로 순자산에서 빠져요. 한 번 더 누르면 사요.</small>}
         </div>
         <span className="shop-pr">{won(x.price, k)}</span>
         {x.ok ? (
@@ -110,7 +110,9 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
         </div>
         <div className="shop-bd">
           <h2 id="shopTitle" className="shop-title">
-            {data ? (data.assets < 0 ? `빚 ${won(-data.assets, k)}` : `모은 돈 ${won(data.cash, k)}`) : '불러오는 중…'}
+            {data
+              ? (data.assets < 0 ? `빚 ${won(-data.assets, k)}` : data.cash < 0 ? `남은 대출 ${won(-data.cash, k)}` : `모은 돈 ${won(data.cash, k)}`)
+              : (msg ? '목록을 불러오지 못했어요' : '불러오는 중…')}
           </h2>
           {data?.houseValue > 0 && (
             <p className="shop-sub">내 집 시세 <b>{won(data.houseValue, k)}</b> · 주식처럼 해마다 그 나라 집값 흐름만큼 오르내려요 (평균 +2%, 한 해 ±6% 안팎, 위기 땐 크게 떨어져요)</p>
@@ -143,7 +145,7 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
                       </div>
                       {x.done ? <span className="shop-now">지금</span> : (
                         <button type="button" className="shop-b ghost" disabled={busy || !x.ok}
-                          onClick={() => send('/api/engine/invest', { investType: x.id.slice(4) })}>맡기기</button>
+                          onClick={() => send('/api/engine/invest', { investType: (x.id || '').replace(/^INV_/, '') })}>맡기기</button>
                       )}
                     </li>
                   ))}

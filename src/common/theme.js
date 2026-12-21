@@ -10,13 +10,22 @@ const KEY = 'theme';
 export const getTheme = () =>
   (typeof document !== 'undefined' && document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
+let animTimer = null;
+
 export function setTheme(theme) {
   const root = document.documentElement;
   root.classList.add('theme-anim'); // 바꿀 때만 부드럽게
   if (theme === 'dark') root.dataset.theme = 'dark';
   else delete root.dataset.theme;
+  // 모바일 브라우저·PWA 상단 상태바 색 동기화
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#27303f' : '#e6ebf1');
   try { localStorage.setItem(KEY, theme); } catch { /* 저장 못 해도 화면은 바뀜 */ }
-  window.setTimeout(() => root.classList.remove('theme-anim'), 400);
+  if (animTimer) window.clearTimeout(animTimer);
+  animTimer = window.setTimeout(() => {
+    root.classList.remove('theme-anim');
+    animTimer = null;
+  }, 400);
 }
 
 // 지금 테마 (바뀌면 다시 그림)

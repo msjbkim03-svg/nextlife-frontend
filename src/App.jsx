@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import Header from './common/ui/Header';
 import Footer from './common/ui/Footer';
 import ThemeToggle from './common/ui/ThemeToggle';
@@ -71,7 +71,7 @@ function App() {
         <Route path="/memorial/:lifeId/*" element={<MemorialRoomPage />} />
         
         {/* A04 관리자 메인 */}
-         <Route path="/admin" element={<AdminMain />} />
+        <Route path="/admin" element={<AdminMain />} />
         {/* A03 이벤트 관리 · C10 역사 문장 검수 (관리자만, 서버가 권한 확인) */}
         <Route path="/admin/events" element={<AdminEvents />} />
         <Route path="/admin/hist-review" element={<AdminHistReview />} />
@@ -84,6 +84,8 @@ function App() {
         {/* 작업용 화면 (12/14: 개발 서버(npm run dev)에서만 열림, 배포 사이트에서는 없는 주소) */}
         {import.meta.env.DEV && <Route path="/design-guide" element={<DesignGuide />} />}
         {import.meta.env.DEV && <Route path="/village-test" element={<VillageTest />} />}
+        {/* 없는 주소는 메인으로 이동 */}
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       {/* 모든 화면 아래 푸터 (공통, 출생 · 진행 · 엔딩 크레딧에서는 숨김) */}
       <Footer />

@@ -11,21 +11,22 @@ import styles from './MomentPhoto.module.css';
 const LOOP = 6000; // 장면 움직임을 6초마다 처음부터
 
 function MomentPhoto({ list = [], segs, at, birthYear, label, onMove, onClose }) {
-  const [t, setT] = useState(0);
+  const reduced = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const [t, setT] = useState(() => (reduced ? 1600 : 0));
   const closeRef = useRef(null);
   const m = list[at];
   // 장면 그림: 같은 순서의 필름 장면, 순서가 어긋나면 같은 나이 장면
   const seg = segs ? (segs[at]?.f?.a === m?.a ? segs[at] : segs.find((s) => s.f?.a === m?.a)) : null;
 
-  // 장면 움직임 (열려 있고 장면 데이터가 있을 때만 rAF 구동)
+  // 장면 움직임 (열려 있고 장면 데이터가 있을 때만 rAF 구동 · 움직임 줄이기 설정 시 정지 프레임)
   useEffect(() => {
-    if (!m || !seg) return undefined;
+    if (!m || !seg || reduced) return undefined;
     let id = 0;
     const t0 = performance.now();
     const tick = (now) => { setT((now - t0) % LOOP); id = requestAnimationFrame(tick); };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [at, m, seg]);
+  }, [at, m, seg, reduced]);
 
   // 열릴 때 모달로 포커스 이동, 닫힐 때 원래 포커스 복원
   const isOpen = !!m;

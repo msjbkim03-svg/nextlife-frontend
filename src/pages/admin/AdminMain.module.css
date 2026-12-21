@@ -305,7 +305,7 @@
   .cList li { grid-template-columns: minmax(76px, 108px) minmax(0, 1fr) 42px 44px; gap: 8px; }
   .dChart { grid-template-columns: 30px minmax(0, 1fr); gap: 6px; }
   .dLabel { font-size: 10px; }
-  .dCol:nth-child(odd) .dLabel { visibility: hidden; }
+  .dCol:nth-of-type(odd) .dLabel { visibility: hidden; }
   .dToday .dLabel { visibility: visible !important; }
   .dNum { display: none; }
   .hPin em { font-size: 11px; padding: 2px 8px; }

@@ -4,7 +4,7 @@
 import './ui.css';
 
 function BigStat({ label, value, dot, sub }) {
-  const shown = typeof value === 'number' ? value.toLocaleString('ko-KR') : value;
+  const shown = typeof value === 'number' && Number.isFinite(value) ? value.toLocaleString('ko-KR') : (value ?? '—');
   return (
     <div className="bigstat">
       <div className="bigstat-label">{dot && <i className={'bigstat-dot ' + dot} />}{label}</div>

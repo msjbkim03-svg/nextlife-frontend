@@ -10,7 +10,7 @@
 //   그때 같이 있던 사람(그 나이의 가족)을 같이 세움. 맞는 그림이 없으면 그 나이의 마을
 // 사용: const film = buildFilm(result, data)   result = GET /api/result/{lifeId},  data = GET /api/engine/film + wear
 import { familyLook } from '../village/familyLook';
-import { histNote } from '../play/lifeText';
+import { histNote, ro as roKo, iga as igaKo } from '../play/lifeText';
 
 export const FILM_W = 1280;  // 필름 크기 (가로 16:9), 글자 크기·자리는 이 크기 기준 px
 export const FILM_H = 720;
@@ -24,21 +24,15 @@ export const fa = (v, a, b) => (a === b ? (v >= b ? 1 : 0) : Math.max(0, Math.mi
 export const easeS = (x) => x * x * (3 - 2 * x);
 const readMs = (t) => Math.round((1000 * [...String(t || '')].length) / CPS);
 
-// 받침 있는 글자인지 (조사 고르기, null·빈 문자열 방어)
+// 받침 있는 글자인지 (끝 괄호·따옴표 무시)
 const hasBatchim = (w) => {
-  const s = String(w ?? '').trim();
+  const s = String(w ?? '').replace(/[\s'"’”)]+$/, '');
   if (!s) return false;
   const c = s.slice(-1).charCodeAt(0);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
 };
-const isRieul = (w) => {
-  const s = String(w ?? '').trim();
-  if (!s) return false;
-  const c = s.slice(-1).charCodeAt(0);
-  return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 8;
-};
-export const ro = (w) => (w == null || w === '' ? '' : String(w) + (hasBatchim(w) && !isRieul(w) ? '으로' : '로'));
-const iga = (w) => (w == null || w === '' ? '' : String(w) + (hasBatchim(w) ? '이' : '가'));
+export const ro = roKo;
+const iga = igaKo;
 
 // 나이 묶음: 어린 시절(0~12) · 10대(13~19) · 20대 · 30대 …
 export function stagesOf(age) {
@@ -58,7 +52,7 @@ const RULES = [
   [/결혼식을 올렸/, 10, 'home', 'wedding'],
   [/아이가 태어|아이가 생겼|막내가 태어|(?:첫째|둘째|셋째|넷째).{0,10}(?:태어|생겼|얻었|낳았|품에|안겼)/, 9, 'home', 'newborn'],
   [/피란|난민/, 9, null, 'flee'],
-  [/이민|새 나라|(?:새 나라|외국|해외|이민).{0,12}정착|^\d{4}년, [^.]{1,30}?(?<!(?:도시|시골|고향|군대|여행|유학|출장|집|학교|일터))(?:으로|(?<!으)로) 떠났다\.|나라로 건너갔/, 9, null, 'fly'], // 엔진 이민 문장만 매칭 (국내 이동·단순 정착 제외)
+  [/이민|새 나라|(?:새 나라|외국|해외|이민).{0,12}정착|^\d{4}년, [^.]{1,30}?(?<!(?:도시|시골|고향|군대|여행|유학|출장|집|학교|일터|바다|바닷가|하늘나라|저세상))(?:으로|(?<!으)로) 떠났다\.|나라로 건너갔/, 9, null, 'fly'], // 엔진 이민 문장만 매칭 (국내 이동·단순 정착 제외)
   [/세상을 떠|떠나보/, 7, 'home', 'loss'], // 떠나보내며 · 떠나보냈다 · 세상을 떠났다/떠나셨다
   [/교도소|체포|수감/, 7, null, 'prison'],
   [/이혼했|^(?![^.]*연인)[^.]*각자의 길을 가기로/, 7, null, 'rain'], // 이혼만: 부부의 '각자의 길' (연인과 헤어짐 '연인과 각자의 길'은 뺌, 11/25 동현님)
@@ -392,9 +386,14 @@ function lifeCtx(result, data) {
   const pet = (() => {
     const tok = owns.find((s) => s.startsWith('PET-'));
     if (!tok) return null;
-    const [, kind, name, at, span] = tok.split('-');
+    const parts = tok.split('-');
+    if (parts.length < 5) return null;
+    const kind = parts[1];
+    const name = parts.slice(2, -2).join('-');
+    const at = Number(parts[parts.length - 2]) || 0;
+    const span = Number(parts[parts.length - 1]) || 12;
     if (kind !== 'd' && kind !== 'c') return null;
-    return { kind, name, from: Number(at) || 0, to: (Number(at) || 0) + (Number(span) || 12) };
+    return { kind, name, from: at, to: at + span };
   })();
 
   // 아이가 태어난 나이: 인생 기록의 출생 이벤트(LE_BIRTH_*)로 (떠난 해 family 의 아이 나이는 1년 덜 먹은 채 남아 있음)
@@ -467,11 +466,23 @@ function familyAt(ctx, a, { all = false } = {}) {
   }
   if (wed) {
     const sp = ctx.row('배우자');
-    out.push({ id: 'spouse', name: sp?.name, label: life.gender === 'M' ? '아내' : '남편', gender: life.gender === 'M' ? 'F' : 'M', age: sp?.age != null ? sp.age - (ctx.D - a) : a + 2 });
+    let spAge = a + 2;
+    if (sp?.age != null) {
+      if (sp.alive) {
+        spAge = Math.max(18, sp.age - (ctx.D - a));
+      } else {
+        const widAt = ctx.marks.find(([x, v, why]) => !v && why === 'wid' && x >= a)?.[0];
+        spAge = Math.max(18, widAt != null ? sp.age - (widAt - a) : a + 2);
+      }
+    }
+    out.push({ id: 'spouse', name: sp?.name, label: life.gender === 'M' ? '아내' : '남편', gender: life.gender === 'M' ? 'F' : 'M', age: spAge });
   }
   ctx.kids.forEach((m, kid) => {
     const ka = a - ctx.kidBorn[kid];
-    if (ka >= 0 && (all || ka < 30)) out.push({ id: ctx.kidId.get(m) || 'kid' + kid, label: m.role, gender: m.role === '아들' ? 'M' : 'F', age: ka });
+    // 먼저 떠난 자녀(!m.alive)는 사망 나이(m.age) 이후 장면·장례식에 다시 등장하지 않게 필터링
+    if (ka < 0) return;
+    if (!m.alive && (all || (m.age != null && ka > m.age))) return;
+    if (all || ka < 30) out.push({ id: ctx.kidId.get(m) || 'kid' + kid, label: m.role, gender: m.role === '아들' ? 'M' : 'F', age: ka });
   });
   return { list: out.slice(0, 10).map((m) => withLook(ctx, m)), withParents };
 }
@@ -614,7 +625,8 @@ function epitaph(r, ctx) {
   const w = r.weddingCount || 0;
   const c = r.childCount || 0;
   if (w > 0 && c > 0) out.push(`결혼해 아이 ${c}명을 키웠다.`);
-  else if (w > 0) out.push('한 사람과 결혼해 함께 살았다.');
+  else if (w === 1) out.push('한 사람과 결혼해 함께 살았다.');
+  else if (w > 1) out.push('가정을 꾸려 함께 살았다.');
   else if (c > 0) out.push(`아이 ${c}명을 키웠다.`);
   out.push(`날로 치면 약 ${Math.round((D + 0.5) * 365.25).toLocaleString('ko-KR')}일을 살았다.`);
   return out;
@@ -633,10 +645,11 @@ function lastWords(r, ctx) {
   const D = ctx.D;
   const kids = r.childCount || 0;
   const wed = (r.weddingCount || 0) > 0;
+  const lastEnd = ctx.marks.filter(([, v]) => !v).pop();
+  const endedByDivorce = r.marriedYn !== 'Y' && lastEnd?.[2] === 'div';
   const job = topJob(r.years, ctx.retAt);
   const moved = r.currentCountry && r.currentCountry !== r.birthCountry;
   const prison = (r.events || []).some((e) => /교도소|출소/.test(e.logText || ''));
-  const eul = (w) => w + (hasBatchim(w) ? '을' : '를');
   let t;
   if (D < 3) t = '잠깐이었지만, 많이 안겨 있었어요.';
   else if (D < 13) t = '조금만 더 놀고 싶었는데. 그래도 다들 고마웠어요.';
@@ -645,8 +658,8 @@ function lastWords(r, ctx) {
   else if (moved) t = `떠나온 ${r.countryName || r.birthCountry}의 하늘도, ${r.currentCountryName || r.currentCountry}의 하늘도 다 내 하늘이었다.`;
   else if (kids >= 2) t = '아이들아, 너희 덕분에 참 따뜻한 삶이었다.';
   else if (kids === 1) t = '네가 태어난 날이 내 삶에서 가장 좋은 날이었다.';
-  else if (wed) t = '당신과 함께여서, 긴 세월이 짧았어요.';
-  else if (job && job.years >= 20) t = `평생 ${eul(job.name)} 했지만, 후회는 없다.`;
+  else if (wed && !endedByDivorce) t = '당신과 함께여서, 긴 세월이 짧았어요.';
+  else if (job && job.years >= 20) t = `평생 ${ro(job.name)} 살았지만, 후회는 없다.`;
   else if (D >= 80) t = '오래 살았다. 다들 고마웠다.';
   else t = '평범했지만, 내 몫의 하루들을 잘 살았다.';
   return { t, will: false };
@@ -654,8 +667,12 @@ function lastWords(r, ctx) {
 
 function funeralText(r, ctx) {
   const parts = [];
-  if (r.marriedYn === 'Y') parts.push('배우자');
-  const kids = (ctx.life.family || []).filter((m) => m.role === '아들' || m.role === '딸').length || r.childCount || 0;
+  const fam = ctx.life.family || [];
+  const sp = ctx.row('배우자');
+  if (sp ? sp.alive : r.marriedYn === 'Y') parts.push('배우자');
+  const kids = fam.length
+    ? fam.filter((m) => m.alive && (m.role === '아들' || m.role === '딸')).length
+    : (r.childCount || 0);
   if (kids) parts.push(`자녀 ${kids}명`);
   const g = ctx.row('손주');
   const gn = g && Number((/^(\d+)명/.exec(g.info || '') || [])[1]);
@@ -667,8 +684,11 @@ function funeralText(r, ctx) {
     attend = `${iga(head)} 곁을 지켰다.`;
   } else {
     const fr = ctx.row('친구');
-    const par = ['어머니', '아버지'].some((x) => ctx.row(x)?.alive);
-    if (ctx.D < 20 && par) attend = '부모님이 곁을 지켰다.';
+    const momAlive = !!ctx.row('어머니')?.alive;
+    const dadAlive = !!ctx.row('아버지')?.alive;
+    if (momAlive && dadAlive) attend = '부모님이 곁을 지켰다.';
+    else if (momAlive) attend = '어머니가 곁을 지켰다.';
+    else if (dadAlive) attend = '아버지가 곁을 지켰다.';
     else if (fr && fr.alive) attend = '오랜 친구들이 곁을 지켰다.';
   }
   return { funeral: `가족과 이웃이 ${r.name}에게 마지막 인사를 건넸다.`, attend };

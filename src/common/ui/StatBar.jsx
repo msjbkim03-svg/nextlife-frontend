@@ -12,6 +12,7 @@ const STAT = {
 
 function StatBar({ type, value }) {
   const s = STAT[type];
+  if (!s) return null;
   const v = Math.max(0, Math.min(100, Math.round(value || 0)));
 
   return (
