@@ -1,5 +1,5 @@
 /* C18 인생 기록 화면 (11/25 다시 그림) - 진행 화면처럼 넓은 두 단 */
-.page { min-height: 100vh; padding: 28px 20px 64px; }
+.page { min-height: 100vh; padding: 28px 20px 64px; word-break: keep-all; } /* 한글이 낱자 중간에서 끊기지 않게 (12/18) */
 .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
 .flag { display: inline-block; vertical-align: -2px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
 

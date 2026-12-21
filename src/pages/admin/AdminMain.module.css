@@ -1,6 +1,6 @@
 /* A04 관리자 대시보드 (11/25 다시 그림 - 가독성 · 할 일 위주)
    규칙: 글자 13px 이상 · 숫자는 고정폭(mono) 오른쪽 맞춤 · 색은 상태에만(빨강 손볼, 노랑 주의, 초록 정상) · 구역 설명은 제목 밑 한 줄 */
-.page { min-height: 100vh; }
+.page { min-height: 100vh; word-break: keep-all; } /* 한글이 낱자 중간에서 끊기지 않게 ('오늘 시작/된 인생' · 12/18) */
 .wrap { display: flex; flex-direction: column; gap: 16px; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .r { text-align: right; }
@@ -286,7 +286,8 @@
   .num { padding: 14px 16px; }
   .cardHead { flex-direction: column; }
   /* 나라 표: 게임 · 실제 숫자는 빼고 나라 · 인생 · 막대 · 차이만 */
-  .tHead, .tRow { grid-template-columns: minmax(0, 1.3fr) 34px minmax(64px, 1fr) 58px; column-gap: 8px; padding-left: 4px; padding-right: 4px; }
+  .tHead, .tRow { grid-template-columns: minmax(0, 1.3fr) 44px minmax(64px, 1fr) 58px; column-gap: 8px; padding-left: 4px; padding-right: 4px; }
+  .tHead > span { white-space: nowrap; } /* '인생 ▾' 머리글이 세로로 꺾이지 않게 */
   .cName { gap: 6px; font-size: 14px; }
   .tHead > span:nth-child(3), .tHead > span:nth-child(4), .tRow > span:nth-child(3), .tRow > span:nth-child(4) { display: none; }
   .axis i:first-child, .axis i:last-child { visibility: hidden; }

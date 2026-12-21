@@ -256,6 +256,13 @@ html { scrollbar-gutter: stable; }
   .header-user, .header-timer { display: none; }
   .header-in { padding-left: var(--sp-3); padding-right: var(--sp-3); }
 }
+/* 아주 좁은 화면(320~360px): 로고 · 로그인 · 회원가입이 한 줄에 들어오게 틈 · 글자를 줄임 (12/17) */
+@media (max-width: 360px) {
+  .header-in { gap: var(--sp-2); padding-left: var(--sp-2); padding-right: var(--sp-2); }
+  .header-logo { font-size: var(--fs-md); }
+  .header-right { gap: 4px; }
+  .header-right .btn { padding-left: 10px; padding-right: 10px; }
+}
 
 /* ---------- 휴대폰 아래 탭 바 (12/11 모바일 고도화) ---------- */
 .tabbar { display: none; }
