@@ -149,14 +149,16 @@ export const feedKind = (line) => {
 
 // ───────── 내 물건 · 주로 다니는 곳 (살림 패널 아랫줄) ─────────
 // 산 물건 (C06-3 LIFE.OWNS 코드 → 이름)
-const OWN_NAME = { PHONE: '스마트폰', CELL: '휴대전화', BIKE: '자전거', MOTO: '오토바이', CAR: '자동차', TV: '텔레비전·냉장고', PC: '컴퓨터·노트북', HOUSE: '내 집' };
+const OWN_NAME = { PHONE: '스마트폰', CELL: '휴대폰', BIKE: '자전거', MOTO: '오토바이', CAR: '자동차', TV: '텔레비전·냉장고', PC: '컴퓨터·노트북', HOUSE: '내 집' };
 export const ownNames = (life) => (life.owns || '').split(',').map((x) => OWN_NAME[x.trim()]).filter(Boolean);
 const hasOwn = (life, code) => (life.owns || '').split(',').some((x) => x.trim() === code);
+// 현역 군 복무 중인지 (SVC-ON-...-S 보충역은 출퇴근이므로 제외)
+export const isActiveDuty = (life) => (life.owns || '').split(',').some((t) => /^SVC-ON-/.test(t.trim()) && !t.trim().endsWith('-S'));
 
 // 내 물건: 돈 쓰기로 산 물건 (C06-3, 산 것만)
 //   서버가 owns 를 주지 않는 예전 응답일 때만 형편으로 짐작한 살림
 export const belongings = (life, year) => {
-  if (life.currentAge < 6) return '아직 없어요 (부모님 집에서 지내요)';
+  if (life.currentAge < 6) return life.parentAlive === 'N' ? '아직 내 물건은 없어요' : '아직 없어요 (부모님 집에서 지내요)';
   if (!('owns' in life)) return guessBelongings(life, year);
   const owned = ownNames(life);
   if ((life.assets || 0) < 0 && life.currentAge >= 18) owned.push('빚');
@@ -166,7 +168,7 @@ export const belongings = (life, year) => {
 
 const guessBelongings = (life, year) => {
   const age = life.currentAge;
-  const rank = life.incomeRankCountry ?? (life.wealthClass - 0.5) / 5;
+  const rank = life.incomeRankCountry ?? ((life.wealthClass ?? 3) - 0.5) / 5;
   const urban = life.isUrban === 'Y';
   const rich = rank >= 0.6;
   const out = [];
@@ -184,11 +186,12 @@ const guessBelongings = (life, year) => {
 // 주로 다니는 곳: '어디 · 어떻게' (산 탈것이 있으면 그걸로)
 export const commute = (life, year) => {
   if (life.jobStatus === 'PRISON') return '교도소 안 · 나갈 수 없음';
+  if (isActiveDuty(life)) return '군 부대 · 복무 중';
   const age = life.currentAge;
   const urban = life.isUrban === 'Y';
-  const rank = life.incomeRankCountry ?? (life.wealthClass - 0.5) / 5;
+  const rank = life.incomeRankCountry ?? ((life.wealthClass ?? 3) - 0.5) / 5;
   const ride = hasOwn(life, 'CAR') ? '자가용으로' : hasOwn(life, 'MOTO') ? '오토바이로' : null;
-  if (age < 6) return '집과 동네 · 부모님 손을 잡고';
+  if (age < 6) return life.parentAlive === 'N' ? '집과 동네 · 식구들 곁에서' : '집과 동네 · 부모님 손을 잡고';
   if (life.schoolStatus === 'ENROLLED') {
     if (age >= 18 && ride) return `학교 · ${ride}`;
     if (hasOwn(life, 'BIKE')) return '학교 · 자전거로';
@@ -211,6 +214,7 @@ const trimTrail = (word) => String(word ?? '').replace(/[\s'"’”)]+$/, '');
 export const eun = (word) => {
   if (word == null || word === '') return '';
   const w = trimTrail(word);
+  if (!w) return '';
   const c = w.charCodeAt(w.length - 1);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '은(는)';
   return String(word) + ((c - 0xac00) % 28 ? '은' : '는');
@@ -219,6 +223,7 @@ export const eun = (word) => {
 export const eul = (word) => {
   if (word == null || word === '') return '';
   const w = trimTrail(word);
+  if (!w) return '';
   const c = w.charCodeAt(w.length - 1);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '을(를)';
   return String(word) + ((c - 0xac00) % 28 ? '을' : '를');
@@ -228,6 +233,7 @@ export const eul = (word) => {
 export const iga = (word) => {
   if (word == null || word === '') return '';
   const w = trimTrail(word);
+  if (!w) return '';
   const c = w.charCodeAt(w.length - 1);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '이(가)';
   return String(word) + ((c - 0xac00) % 28 ? '이' : '가');
@@ -236,6 +242,7 @@ export const iga = (word) => {
 export const ro = (word) => {
   if (word == null || word === '') return '';
   const w = trimTrail(word);
+  if (!w) return '';
   const c = w.charCodeAt(w.length - 1);
   if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '로';
   const jong = (c - 0xac00) % 28;

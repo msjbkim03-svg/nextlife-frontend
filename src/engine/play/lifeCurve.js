@@ -25,14 +25,16 @@ const lifeExp = (s) => s.slice(1).reduce((a, v) => a + v, 0) + 0.5;
 
 // 반환: [1, s1, s2, … s110]  (s[x] = x세까지 살아 있는 비율)
 export function survivalCurve(le = 70, imr = 30, u5 = null) {
-  const q0 = Math.min(0.5, Math.max(0.001, (imr || 30) / 1000));
-  const rest = u5 != null ? Math.max(0, (u5 - (imr || 0)) / 1000) : q0 * 0.35;
+  const targetLe = Number.isFinite(Number(le)) && Number(le) > 0 ? Number(le) : 70;
+  const imrVal = imr != null && Number.isFinite(Number(imr)) ? Number(imr) : 30;
+  const q0 = Math.min(0.5, Math.max(0.0005, imrVal / 1000));
+  const rest = u5 != null && Number.isFinite(Number(u5)) ? Math.max(0, (Number(u5) - imrVal) / 1000) : q0 * 0.35;
   const q1to4 = Math.min(0.05, rest / 4);
   let lo = 1e-7;
   let hi = 0.2;
   for (let i = 0; i < 60; i++) {
     const mid = Math.sqrt(lo * hi);
-    if (lifeExp(curve(mid, q0, q1to4)) > le) lo = mid; else hi = mid;
+    if (lifeExp(curve(mid, q0, q1to4)) > targetLe) lo = mid; else hi = mid;
   }
   return curve(Math.sqrt(lo * hi), q0, q1to4);
 }

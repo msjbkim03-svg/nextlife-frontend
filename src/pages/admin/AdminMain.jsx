@@ -7,7 +7,7 @@
 //   → 나라별 수명 검증(상태별 표) → [사망 원인 | 수명 분포] → [퀘스트 달성률 | 최근 끝난 인생]
 //   (회원 · 비회원 완료율은 숫자 칸 '끝까지 산 비율' 안 작은 막대로)
 // 그래프는 설치 없이 직접 그림 (막대 = HTML, 도넛 = SVG)
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import client from '../../api/api';
 import Button from '../../common/ui/Button';
@@ -109,7 +109,7 @@ function summarize(d) {
 
   // 확인할 것 (자동 점검): [색, 글, 이동할 곳 id, 나라 표 탭]
   const todo = [];
-  if (count.bad) todo.push(['bad', `수명이 실제와 ${BAD}년 넘게 다른 나라 ${count.bad}개 — ${sure.filter((c) => c.state === 'bad').slice(0, 3).map((c) => c.countryName).join(', ')}${count.bad > 3 ? ' 등' : ''}`, 'sec-country', 'bad']);
+  if (count.bad) todo.push(['bad', `수명이 실제와 ${BAD}년 이상 다른 나라 ${count.bad}개 — ${sure.filter((c) => c.state === 'bad').slice(0, 3).map((c) => c.countryName).join(', ')}${count.bad > 3 ? ' 등' : ''}`, 'sec-country', 'bad']);
   if (count.warn) todo.push(['warn', `수명 차이 ${WARN}~${BAD}년인 나라 ${count.warn}개`, 'sec-country', 'warn']);
   const names = (list) => list.slice(0, 3).map((q) => `${q.questName} ${q.rate}%`).join(', ') + (list.length > 3 ? ' 등' : ''); // 3개까지
   if (hard.length) todo.push(['bad', `너무 어려운 퀘스트 ${hard.length}개 — ${names(hard)}`, 'sec-quest']);
@@ -184,7 +184,8 @@ function CountryTable({ rows, count, tab, setTab, hov }) {
   const [all, setAll] = useState(false);
   const [sort, setSort] = useState('lives');
   if (!rows.length) return <p className={styles.empty}>아직 끝까지 산 인생이 없어요.</p>;
-  const picked = tab === 'all' ? rows.filter((c) => c.state !== 'few') : rows.filter((c) => c.state === tab);
+  const activeTab = tab === 'all' || count[tab] > 0 ? tab : 'all';
+  const picked = activeTab === 'all' ? rows.filter((c) => c.state !== 'few') : rows.filter((c) => c.state === activeTab);
   const list = sort === 'diff' ? [...picked].sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || b.lives - a.lives) : picked;
   const head = (key, label) => (
     <button type="button" className={styles.sortBtn + (sort === key ? ' ' + styles.sortOn : '')} onClick={() => setSort(key)}
@@ -199,12 +200,12 @@ function CountryTable({ rows, count, tab, setTab, hov }) {
     <>
       <div className={styles.tabs} role="tablist">
         {tabs.map(([k, name, n]) => (
-          <button key={k} type="button" role="tab" aria-selected={tab === k} disabled={!n}
+          <button key={k} type="button" role="tab" aria-selected={activeTab === k} disabled={!n}
             className={styles['tab_' + k]} onClick={() => { setTab(k); setAll(false); }}>
             {k !== 'all' && <i />}{name}<b>{n}</b>
           </button>
         ))}
-        <span className={styles.tabNote}>{tab === 'all' ? `표본 적은 나라(${FEW}명 미만)는 빼고` : STATE[tab].desc}</span>
+        <span className={styles.tabNote}>{activeTab === 'all' ? `표본 적은 나라(${FEW}명 미만)는 빼고` : STATE[activeTab].desc}</span>
       </div>
 
       {list.length === 0 ? <p className={styles.empty}>해당하는 나라가 없어요.</p> : (
@@ -332,10 +333,11 @@ const weekday = (day) => WEEK[new Date(day + 'T00:00:00').getDay()];
 // 숫자 칸 아래 작은 꺾은선 (최근 14일)
 function Spark({ values }) {
   if (!values || values.length < 2) return null;
+  const nums = values.map((v) => (Number.isFinite(Number(v)) ? Number(v) : 0));
   const W = 120;
   const H = 30;
-  const max = Math.max(1, ...values);
-  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 2 - (v / max) * (H - 6)]);
+  const max = Math.max(1, ...nums);
+  const pts = nums.map((v, i) => [(i / (nums.length - 1)) * W, H - 2 - (v / max) * (H - 6)]);
   const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const [lx, ly] = pts[pts.length - 1];
   return (
@@ -361,7 +363,7 @@ function niceTicks(max, want = 4) {
   if (max <= 0) return [0, 1];
   const rough = max / want;
   const mag = 10 ** Math.floor(Math.log10(rough));
-  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough)); // 사람 수라 1 단위보다 잘게 나누지 않음
+  const step = Math.max(1, [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= rough) ?? 10 * mag); // 사람 수라 1 단위보다 잘게 나누지 않음
   const top = Math.ceil(max / step) * step;
   const out = [];
   for (let v = 0; v <= top + step / 2; v += step) out.push(Math.round(v));
@@ -433,11 +435,12 @@ function DailyChart({ days, hov }) {
 // 사망 원인: 많은 순, 비율 막대 + 평균 수명
 function CauseList({ causes, hov }) {
   if (!causes?.length) return <p className={styles.empty}>아직 끝까지 산 인생이 없어요.</p>;
-  const total = causes.reduce((s, c) => s + c.lives, 0);
-  const max = Math.max(...causes.map((c) => c.lives));
-  const sorted = [...causes].sort((x, y) => y.lives - x.lives); // 많은 순 (서버 순서와 상관없이 · 12/18)
+  const total = causes.reduce((s, c) => s + (c.lives || 0), 0);
+  if (!total) return <p className={styles.empty}>아직 끝까지 산 인생이 없어요.</p>;
+  const max = Math.max(1, ...causes.map((c) => c.lives || 0));
+  const sorted = [...causes].sort((x, y) => (y.lives || 0) - (x.lives || 0)); // 많은 순 (서버 순서와 상관없이 · 12/18)
   const top = sorted.slice(0, 8);
-  const rest = sorted.slice(8).reduce((s, c) => s + c.lives, 0);
+  const rest = sorted.slice(8).reduce((s, c) => s + (c.lives || 0), 0);
   return (
     <>
       <ul className={styles.cList}>
@@ -522,15 +525,21 @@ function AgeHist({ ages, gameAge, realAge, hov }) {
         <div className={styles.hAxis} aria-hidden="true">
           {cols.map((c) => <small key={c.a}><span>{c.a === 100 ? '100+' : `${c.a}대`}</span></small>)}
         </div>
-        {/* 평균 수명 알약 (점 = 정확한 나이 자리, 둘 다 오른쪽 끝(>=80세)이면 2단으로 분리해 겹침 방지) */}
+        {/* 평균 수명 알약 (점 = 정확한 나이 자리, 양쪽 끝(<=32세 또는 >=68세)이면 2단으로 분리해 375px에서도 겹침·잘림 방지) */}
         {marks.length > 0 && (() => {
-          const stack2 = marks.length === 2 && marks[1].age >= 80;
+          const rightEdge = marks.length === 2 && marks[1].age >= 68;
+          const leftEdge = marks.length === 2 && marks[0].age <= 32;
+          const stack2 = rightEdge || leftEdge;
           return (
             <div className={styles.hPills + (stack2 ? ' ' + styles.hPills2 : '')} aria-label={marks.map((m) => `${m.text} ${one(m.age)}세`).join(', ')}>
               {marks.map((m, i) => {
                 const side = marks.length === 1
-                  ? (m.age >= 75 ? styles.pinToLeft : m.age <= 25 ? styles.pinToRight : '')
-                  : (i === 0 ? styles.pinToLeft : (stack2 ? styles.pinToLeft : styles.pinToRight));
+                  ? (m.age >= 68 ? styles.pinToLeft : m.age <= 32 ? styles.pinToRight : '')
+                  : leftEdge
+                    ? styles.pinToRight
+                    : rightEdge
+                      ? styles.pinToLeft
+                      : (i === 0 ? styles.pinToLeft : styles.pinToRight);
                 return (
                   <span key={m.key} className={styles.hPin + ' ' + m.cls + (stack2 && i === 1 ? ' ' + styles.hPinRow2 : '')} style={{ left: ageX(m.age) }}>
                     <em className={side}>{m.text} <b>{one(m.age)}세</b></em>
@@ -552,7 +561,7 @@ function AgeHist({ ages, gameAge, realAge, hov }) {
 // 끝난 시각 'MM-DD HH:MI' → 오늘이면 '16:00', 어제면 '어제 16:00', 그 전이면 '11/24'
 const mdOf = (date) => `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 function whenOf(t) {
-  if (!t) return '';
+  if (!t || !/^\d{2}-\d{2}/.test(t)) return t || '';
   const now = new Date();
   const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   if (t.startsWith(mdOf(now))) return t.slice(6);
@@ -622,14 +631,20 @@ export function Dashboard({ d, loadedAt, onReload, loading, error }) {
 
   // '확인할 것' 한 줄 누름 → (나라면 그 탭으로 바꾸고) 그 구역으로 이동해서 잠깐 강조
   //   큰 구역은 위쪽 맞춤(머리글에 안 가리게 scroll-margin), 숫자 칸은 화면 가운데로
+  const goTimers = useRef([]);
+  useEffect(() => () => goTimers.current.forEach(clearTimeout), []);
   const go = (id, t) => {
+    goTimers.current.forEach(clearTimeout);
+    goTimers.current = [];
     if (t) setTab(t);
     setFlash('');
-    window.setTimeout(() => { // 탭이 바뀐 뒤 위치로 (강조도 다시 켜야 애니메이션이 또 돎)
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: id.startsWith('kpi-') ? 'center' : 'start' });
-      setFlash(id);
-    }, 30);
-    window.setTimeout(() => setFlash(''), 1800);
+    goTimers.current.push(
+      window.setTimeout(() => { // 탭이 바뀐 뒤 위치로 (강조도 다시 켜야 애니메이션이 또 돎)
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: id.startsWith('kpi-') ? 'center' : 'start' });
+        setFlash(id);
+      }, 30),
+      window.setTimeout(() => setFlash(''), 1800),
+    );
   };
 
   return (
@@ -673,7 +688,7 @@ export function Dashboard({ d, loadedAt, onReload, loading, error }) {
         </Num>
         <Num
           label="게임 평균 수명" value={s.gameAge} unit="세" tone={lifeTone}
-          sub={lifeGap == null ? `인생 ${FEW}명 넘는 나라가 아직 없어요` : `실제 기대수명 ${one(s.realAge)}세 · ${lifeGap === 0 ? '같음' : `${Math.abs(lifeGap)}년 ${lifeGap > 0 ? '김' : '짧음'}`}`}
+          sub={lifeGap == null ? `인생 ${FEW}명 넘는 나라가 아직 없어요` : `실제 기대수명 ${one(s.realAge)}세 · ${lifeGap === 0 ? '같음' : `${Math.abs(lifeGap)}년 ${lifeGap > 0 ? '긺' : '짧음'}`}`}
         >
           {/* 게임(막대)과 실제(세로 눈금) 비교 */}
           {lifeGap != null && (
@@ -761,19 +776,31 @@ function AdminMain() {
   const [loading, setLoading] = useState(true);
   const [loadedAt, setLoadedAt] = useState('');
 
-  // 값 받아오기 (state 는 응답이 온 뒤에만 바꿈)
+  const reqRef = useRef(0);
+
+  // 값 받아오기 (state 는 최신 응답이 온 뒤에만 바꿈)
   const fetchData = useCallback(() => {
+    const seq = ++reqRef.current;
     client.get('/api/admin/dashboard')
       .then((res) => {
+        if (seq !== reqRef.current) return;
         setD(res.data);
         setError('');
         setLoadedAt(new Date().toLocaleString('ko-KR', { month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }));
       })
-      .catch((err) => setError(errMsg(err, '통계를 불러오지 못했어요.')))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (seq !== reqRef.current) return;
+        setError(errMsg(err, '통계를 불러오지 못했어요.'));
+      })
+      .finally(() => {
+        if (seq === reqRef.current) setLoading(false);
+      });
   }, []);
 
-  useEffect(() => { fetchData(); }, [fetchData]);
+  useEffect(() => {
+    fetchData();
+    return () => { reqRef.current += 1; };
+  }, [fetchData]);
   const reload = () => { setLoading(true); fetchData(); };
 
   return (

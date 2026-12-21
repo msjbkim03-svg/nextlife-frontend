@@ -143,6 +143,7 @@ function loadKakaoSdk() {
         if (window.Kakao && !window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
         resolve(window.Kakao || null);
       }, { once: true });
+      existing.addEventListener('error', () => { existing.remove(); resolve(null); }, { once: true });
       return;
     }
     const s = document.createElement('script');
@@ -153,7 +154,7 @@ function loadKakaoSdk() {
       if (window.Kakao && !window.Kakao.isInitialized()) window.Kakao.init(KAKAO_JS_KEY);
       resolve(window.Kakao || null);
     };
-    s.onerror = () => resolve(null);
+    s.onerror = () => { s.remove(); resolve(null); };
     document.head.appendChild(s);
   });
 }
@@ -248,8 +249,9 @@ function LifeMap({ r, moments, jobs, lands, onPick, onTip }) {
     <svg className={styles.map} viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`인생 지도: 한 칸이 1년, ${r.deathAge}년을 살았어요`} onPointerLeave={() => onTip(null)}>
       {/* 행복 막대 */}
       {ys.map((y) => {
-        const h = Math.max(4, (y.happiness / 100) * barH);
-        return <rect key={y.age} x={x(y.age) + 0.5} y={top + barH - h} width={Math.max(1, cw - 1)} height={h} rx={Math.min(3, cw / 3)} fill={hapColor(y.happiness)} opacity="0.85" />;
+        const hap = Math.max(0, Math.min(100, Number(y.happiness) || 0));
+        const h = Math.max(4, (hap / 100) * barH);
+        return <rect key={y.age} x={x(y.age) + 0.5} y={top + barH - h} width={Math.max(1, cw - 1)} height={h} rx={Math.min(3, cw / 3)} fill={hapColor(hap)} opacity="0.85" />;
       })}
       <line x1="0" x2={W} y1={top + barH + 0.5} y2={top + barH + 0.5} stroke="var(--line-strong)" />
       {/* 마우스 칸: 한 해 세로 한 줄 전체 (막대가 낮아도 잘 잡히게) → 말풍선 */}
@@ -312,14 +314,17 @@ function MapTip({ tip, r, moments, money }) {
 
 function ResultPage() {
   const { lifeId } = useParams();
-  if (lifeId === 'test') return <FilmTest />;
-  return <ResultView />;
+  const [query] = useSearchParams();
+  // 프로덕션에서는 URL 쿼리(?guest=)로 비회원 토큰을 받지 않음 (공유 링크 토큰 노출·오인 방지, 개발 모드 FilmTest만 허용)
+  const guestParam = import.meta.env.DEV ? (query.get('guest') || '') : '';
+  if (import.meta.env.DEV && lifeId === 'test') return <FilmTest />;
+  return <ResultView key={`${lifeId}:${guestParam}`} />;
 }
 
 function ResultView() {
   const { lifeId } = useParams();
   const [query] = useSearchParams();
-  const guestParam = query.get('guest');   // 링크로 받은 비회원 토큰 (없으면 이 브라우저 것)
+  const guestParam = import.meta.env.DEV ? query.get('guest') : null;   // 개발 테스트용 비회원 토큰 (운영은 본인 브라우저 것만)
   const navigate = useNavigate();
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -343,21 +348,24 @@ function ResultView() {
     setMemoErr('');
     client.post(`/api/memorials/${lifeId}/open`, { message: text })
       .then(() => { setResult((x) => ({ ...x, memorialPostId: x.memorialPostId || -1 })); setMemoOpen(false); })
-      .catch((err) => setMemoErr(formatErrorMsg(err, '추모관을 열지 못했어요. 잠시 뒤 다시 해 주세요.')))
+      .catch((err) => setMemoErr(formatErrorMsg(err, '전시실을 열지 못했어요. 잠시 뒤 다시 해 주세요.')))
       .finally(() => setMemoBusy(false));
   };
 
   useEffect(() => {
+    let alive = true;
     const isLogin = !!localStorage.getItem('token');
     const guestToken = guestParam || (isLogin ? null : localStorage.getItem('guestToken'));
 
     client.get(`/api/result/${lifeId}`, { params: { guestToken } })
-      .then((res) => setResult(res.data))
+      .then((res) => { if (alive) setResult(res.data); })
       .catch((err) => {
+        if (!alive) return;
         // 서버가 보낸 안내 문구(내 인생이 아니에요 등)가 있으면 그대로 보여줌
         const msg = err.response?.data;
         setError(typeof msg === 'string' && msg ? msg : '결과를 불러오지 못했어요.');
       });
+    return () => { alive = false; };
   }, [lifeId, guestParam]);
 
   // 큰 장면 사진 재료: 엔딩 크레딧과 같은 GET /api/engine/film (착장 wear 포함)
@@ -368,7 +376,7 @@ function ResultView() {
     let alive = true;
     client.get('/api/engine/film', { params: { lifeId, guestToken } })
       .then((f) => { if (alive) setFilmData(f.data); })
-      .catch((err) => console.log('장면 사진 재료 불러오기 실패', err.response?.data));
+      .catch(() => {});
     return () => { alive = false; };
   }, [lifeId, guestParam, detail]);
 
@@ -430,7 +438,7 @@ function ResultView() {
     const shareUrl = hasMemorial
       ? `${origin}/memorial/${lifeId}`
       : `${origin}/result/${lifeId}${toFilm ? '' : '?detail=1'}`;
-    const btnTitle = hasMemorial ? '🌼 추모하러 가기' : '🌼 인생 보러 가기';
+    const btnTitle = hasMemorial ? '🌼 전시 보러 가기' : '🌼 인생 보러 가기';
     const flagCode = COUNTRIES[result.birthCountry]?.[0] || 'kr';
     const flagImg = `https://flagcdn.com/w320/${flagCode}.png`;
     const flagThumb = `https://flagcdn.com/w80/${flagCode}.png`;
@@ -443,7 +451,9 @@ function ResultView() {
     const leDiffVal = leVal != null ? result.deathAge - leVal : null;
     const lifeSpanText = leDiffVal == null
       ? `${result.deathAge}세`
-      : `${result.deathAge}세 (기대수명 ${leDiffVal >= 0 ? `+${leDiffVal}` : leDiffVal}년)`;
+      : leDiffVal === 0
+        ? `${result.deathAge}세 (기대수명과 같음)`
+        : `${result.deathAge}세 (기대수명 ${leDiffVal > 0 ? `+${leDiffVal}` : leDiffVal}년)`;
     const topJob = view?.jobs?.length ? [...view.jobs].sort((a, b) => b.years - a.years)[0] : null;
     const jobLine = topJob ? `${topJob.name} (${topJob.years}년)` : result.deathAge < 6 ? '세상을 알아가던 때' : result.deathAge < 18 ? '꿈을 키우던 시절' : '조용한 나날';
     const happyLine = view?.peaks ? `${view.peaks.hi.age}세 (행복 ${view.peaks.hi.happiness})` : '-';
@@ -548,7 +558,9 @@ function ResultView() {
   const cohort = r.cohortLe != null;
   const le = cohort ? Math.round(r.cohortLe) : r.lifeExpectancy ? Math.round(r.lifeExpectancy) : null;
   const leDiff = le != null ? r.deathAge - le : null;
-  const shown = stage < 0 ? r.events : (view.stages[stage]?.events || []);
+  const events = r.events || [];
+  const quests = r.quests || [];
+  const shown = stage < 0 ? events : (view.stages[stage]?.events || []);
   const logs = showAllLogs || stage >= 0 ? shown : shown.slice(0, 30);
   const filmUrl = `/result/${lifeId}${guestParam ? `?guest=${encodeURIComponent(guestParam)}` : ''}`;
 
@@ -581,9 +593,9 @@ function ResultView() {
             <Button type="primary" pill onClick={() => navigate(filmUrl)}>▶ 엔딩 크레딧 다시 보기</Button>
             {r.mine && <Button pill onClick={() => shareLife(false)}>카카오톡 공유하기</Button>}
             {isMember && !r.memorialPostId && (
-              <Button pill onClick={() => { setMemoText(''); setMemoErr(''); setMemoOpen(true); }}>추모관에 올리기</Button>
+              <Button pill onClick={() => { setMemoText(''); setMemoErr(''); setMemoOpen(true); }}>전시회에 올리기</Button>
             )}
-            {r.memorialPostId && <Button pill onClick={() => navigate(`/memorial/${lifeId}`)}>추모관 가기</Button>}
+            {r.memorialPostId && <Button pill onClick={() => navigate(`/memorial/${lifeId}`)}>전시실 가기</Button>}
             <Button pill onClick={() => navigate('/')}>다시 태어나기</Button>
           </div>
         </header>
@@ -596,7 +608,7 @@ function ResultView() {
             <b className={styles.numVal}>{r.deathAge}<small>세</small></b>
             {le != null && (
               <span className={styles.numSub}>
-                {cohort ? `${r.birthYear}년생 기대수명` : '그 시대 기대수명'} {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down} style={{ whiteSpace: 'nowrap' }}>{leDiff >= 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
+                {cohort ? `${r.birthYear}년생 기대수명` : '그 시대 기대수명'} {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down} style={{ whiteSpace: 'nowrap' }}>{leDiff === 0 ? '기대수명과 같음' : leDiff > 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
               </span>
             )}
             {le != null && (
@@ -692,7 +704,7 @@ function ResultView() {
               <StatChart years={r.years} />
             </Panel>
 
-            <Panel title={`인생 기록 (${r.events.length})`}>
+            <Panel title={`인생 기록 (${events.length})`}>
               <div className={styles.tabs} role="tablist">
                 <button type="button" role="tab" aria-selected={stage < 0} onClick={() => setStage(-1)}>전체</button>
                 {view.stages.map((s, i) => (
@@ -701,17 +713,17 @@ function ResultView() {
                   </button>
                 ))}
               </div>
-              {r.events.length === 0 && <p className="sub">기록된 사건이 없어요.</p>}
+              {events.length === 0 && <p className="sub">기록된 사건이 없어요.</p>}
               <ul className={styles.logs}>
                 {logs.map((e, i) => {
                   const first = i === 0 || logs[i - 1].age !== e.age;
                   const big = view.bigAges.has(e.age) && first;
                   return (
-                    <Fragment key={e.logId}>
+                    <Fragment key={e.logId ?? i}>
                       <li className={(first ? styles.newAge : '') + (big ? ' ' + styles.bigLine : '')}>
                         <span className={styles.lAge}>{first ? <>{e.age}세<small>{e.yearNo}</small></> : ''}</span>
                         <span className={styles.lText}>
-                          {String(e.logText).replace(new RegExp(`^(${e.yearNo}년|${e.age}세),\\s*`), '')/* 옆 칸에 이미 나이 · 연도가 있어서 문장 맨 앞 'NNNN년, ' · 'n세, ' 는 뺌 (12/18) */}
+                          {String(e.logText ?? '').replace(new RegExp(`^(${e.yearNo}년|${e.age}세),\\s*`), '')/* 옆 칸에 이미 나이 · 연도가 있어서 문장 맨 앞 'NNNN년, ' · 'n세, ' 는 뺌 (12/18) */}
                           {e.choiceText && <em className={styles.lChoice}>고른 것: {e.choiceText}</em>}
                         </span>
                         {e.isAi === 'Y' && <span className={styles.lAi} title="AI가 그해 상황을 서술한 줄">AI</span>}
@@ -720,9 +732,9 @@ function ResultView() {
                   );
                 })}
               </ul>
-              {stage < 0 && r.events.length > 30 && (
+              {stage < 0 && events.length > 30 && (
                 <Button type="ghost" block onClick={() => setShowAllLogs(!showAllLogs)}>
-                  {showAllLogs ? '접기' : `전체 보기 (${r.events.length}줄)`}
+                  {showAllLogs ? '접기' : `전체 보기 (${events.length}줄)`}
                 </Button>
               )}
             </Panel>
@@ -765,10 +777,10 @@ function ResultView() {
               </dl>
             </Panel>
 
-            {r.quests.length > 0 && (
+            {quests.length > 0 && (
               <Panel title="퀘스트" right={<span className="gold">+{r.pointEarned}P</span>}>
                 <ul className={styles.quests}>
-                  {r.quests.map((q) => (
+                  {quests.map((q) => (
                     <li key={q.questId} className={q.achieved === 'Y' ? styles.qOk : ''}>
                       <span aria-hidden="true">{q.achieved === 'Y' ? '★' : '☆'}</span>
                       <span>{q.questName}</span>
@@ -783,19 +795,19 @@ function ResultView() {
         </div>
       </div>
 
-      {/* C18-6 추모관에 올리기: 한마디를 남기면 추모관 목록에 이 인생의 방이 열림 */}
-      <Modal open={memoOpen} title="추모관에 올리기" onClose={memoBusy ? undefined : () => setMemoOpen(false)}>
+      {/* C18-6 전시회에 올리기: 한마디를 남기면 전시회 목록에 이 인생의 전시실이 열림 */}
+      <Modal open={memoOpen} title="전시회에 올리기" onClose={memoBusy ? undefined : () => setMemoOpen(false)}>
         <div className={styles.memo}>
-          <p className="sub">{r.name}({r.birthYear}–{r.deathYear})의 방이 추모관에 열려요. 다른 사람들이 영상 · 사진첩을 보고 촛불과 방명록을 남길 수 있어요.</p>
+          <p className="sub">{r.name}({r.birthYear}–{r.deathYear})의 전시실이 열려요. 다른 사람들이 영상 · 스토리를 보고 꽃다발과 방명록을 남길 수 있어요.</p>
           <textarea value={memoText} maxLength={100} rows={3} disabled={memoBusy}
-            placeholder="이 삶에 남기는 마지막 한마디 (100자까지)" onChange={(e) => { setMemoText(e.target.value); if (memoErr) setMemoErr(""); }} />
+            placeholder="이 삶에 남기는 한마디 (100자까지)" onChange={(e) => { setMemoText(e.target.value); if (memoErr) setMemoErr(""); }} />
           <div className={styles.memoFoot}>
             <span className="sub">{memoText.trim().length}/100</span>
             {memoErr && <span className={styles.memoErr} role="alert">{memoErr}</span>}
           </div>
           <div className={styles.memoActs}>
             <Button onClick={() => setMemoOpen(false)} disabled={memoBusy}>취소</Button>
-            <Button type="primary" onClick={openMemorial} disabled={memoBusy || !memoText.trim()}>{memoBusy ? '여는 중…' : '추모관 열기'}</Button>
+            <Button type="primary" onClick={openMemorial} disabled={memoBusy || !memoText.trim()}>{memoBusy ? '여는 중…' : '전시 열기'}</Button>
           </div>
         </div>
       </Modal>

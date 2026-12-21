@@ -112,7 +112,13 @@ export default function useRealFeed({ show = 3 } = {}) {
   useEffect(() => {
     let alive = true;
     let timer;
+    const schedule = () => {
+      if (!alive) return;
+      clearTimeout(timer);
+      if (!document.hidden) timer = setTimeout(load, POLL_MS);
+    };
     const load = () => {
+      if (document.hidden) return;
       client.get('/api/engine/live')
         .then((res) => {
           if (!alive) return;
@@ -135,15 +141,24 @@ export default function useRealFeed({ show = 3 } = {}) {
           setData({ born, died, now: playing, counts: res.data?.counts || null, ok: true, at: now });
         })
         .catch(() => { if (alive) setData((d) => ({ ...d, ok: false })); })
-        .finally(() => { if (alive) timer = setTimeout(load, POLL_MS); });
+        .finally(schedule);
     };
+    const onVis = () => {
+      if (document.hidden) clearTimeout(timer);
+      else load();
+    };
+    document.addEventListener('visibilitychange', onVis);
     load();
-    return () => { alive = false; clearTimeout(timer); };
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', onVis);
+    };
   }, []);
 
-  // 1초마다 '몇 초 전' 글자 새로고침
+  // 1초마다 '몇 초 전' 글자 새로고침 (숨은 탭에선 정지)
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => { if (!document.hidden) setNow(Date.now()); }, 1000);
     return () => clearInterval(id);
   }, []);
 

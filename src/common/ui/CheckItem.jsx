@@ -4,7 +4,7 @@ import './ui.css';
 
 function CheckItem({ label, right, on, onClick }) {
   return (
-    <button className={'check-item' + (on ? ' on' : '')} onClick={onClick}>
+    <button type="button" className={'check-item' + (on ? ' on' : '')} onClick={onClick}>
       <span className="check-box" />
       <span className="check-label">{label}</span>
       {right && <span className="check-right">{right}</span>}

@@ -30,7 +30,7 @@ const WIDE = 1.3;          // 마을 그림 폭 = 필름 폭의 1.3배 (카메�
 const FOOT = 0.8;          // 발밑(마을 86% 높이)이 필름 80% 높이에 오게
 
 const Y = (px) => `${(px / FILM_H) * 100}%`;
-const SZ = (px) => `${(px / FILM_H) * 100}cqh`;
+const SZ = (px) => `clamp(${Math.max(10, Math.round(px * 0.42))}px, ${(px / FILM_H) * 100}cqh, ${px}px)`;
 const XW = (px) => `${(px / FILM_W) * 100}%`;
 
 const PACE = 1.5;  // 필름 전체 진행을 1.5배 느리게 (11/24 동현님: 너무 빠름). 글 · 화면 전환 · 카메라 모두 같이 느려짐
@@ -250,7 +250,8 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
 
   // 필름 재료 + 입은 옷 (C21, /api/engine/film 에 wear 가 함께 옴)
   useEffect(() => {
-    if (filmData) return;
+    if (filmData) return undefined;
+    let alive = true;
     let isLogin = false;
     let storedGuest = null;
     try {
@@ -259,22 +260,25 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
     } catch { /* 스토리지 차단 환경 무시 */ }
     const guestToken = guestParam || (isLogin ? null : storedGuest);
     client.get('/api/engine/film', { params: { lifeId, guestToken } })
-      .then((f) => setData(f.data))
+      .then((f) => { if (alive) setData(f.data); })
       .catch((err) => {
+        if (!alive) return;
         const msg = err.response?.data;
         setError(typeof msg === 'string' && msg ? msg : '엔딩 크레딧을 불러오지 못했어요.');
       });
+    return () => { alive = false; };
   }, [lifeId, guestParam, filmData]);
 
+  const activeData = filmData || data;
   const film = useMemo(() => {
-    if (!data || !result) return null;
-    const f = buildFilm(result, data);
-    if (data.wear) {
-      const wear = { ...data.wear, ride: null }; // 엔딩 크레딧에는 탈것 빼고 머리·옷·모자만 (C21 탈것은 마을에서만)
+    if (!activeData || !result) return null;
+    const f = buildFilm(result, activeData);
+    if (activeData.wear) {
+      const wear = { ...activeData.wear, ride: null }; // 엔딩 크레딧에는 탈것 빼고 머리·옷·모자만 (C21 탈것은 마을에서만)
       f.seg.forEach((s) => { if (s.v) s.v = { ...s.v, costume: wear }; });
     }
     return f;
-  }, [data, result]);
+  }, [activeData, result]);
 
   // 마을 그림 크기: 필름 높이에 맞춰 키움
   useEffect(() => {
@@ -354,11 +358,11 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
     setT(nt);
   }, [film]);
 
-  const replay = () => {
+  const replay = useCallback(() => {
     faded.current = false;
     seek(0);
     setPlaying(true);
-  };
+  }, [seek]);
 
   // 브라우저가 소리를 막고 있으면: 화면 어디든 처음 누르거나 키를 누르는 순간 바로 음악을 켬
   useEffect(() => {
@@ -383,7 +387,10 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
         e.preventDefault();
         e.stopPropagation();
         if (e.repeat && e.key === ' ') return;
-        if (e.key === ' ') setPlaying((p) => !p);
+        if (e.key === ' ') {
+          if (film && tRef.current >= film.dur - 50) replay();
+          else setPlaying((p) => !p);
+        }
         // 화면 시계는 PACE 배라서, 화면 기준 5초 = 필름 시간 5000 / PACE
         if (e.key === 'ArrowLeft') seek(tRef.current - 5000 / PACE);
         if (e.key === 'ArrowRight') seek(tRef.current + 5000 / PACE);
@@ -401,7 +408,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
       window.removeEventListener('keyup', block, true);
       document.body.style.overflow = ov;
     };
-  }, [seek]);
+  }, [seek, film, replay]);
 
   // 마을 권역 색 (지금 화면 테마) → 마을 그림 위아래 채우기
   const fillsOf = useCallback((code) => {
@@ -421,7 +428,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
   if (!film) {
     return (
       <div className="ef" role="dialog" aria-modal="true" aria-label="엔딩 크레딧">
-        <div className="ef-msg"><p>필름을 감는 중…</p></div>
+        <div className="ef-msg"><p>필름을 감는 중…</p><button type="button" className="ef-btn" onClick={onClose}>닫기</button></div>
       </div>
     );
   }
@@ -606,7 +613,8 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
           style={{ '--vs': box.vs, '--vtop': `${box.top * 100}%`, '--vbot': `${(box.bottom ?? 1) * 100}%` }}
           onClick={() => {
             if (blocked) { audio.current?.play(); setBlocked(!!audio.current?.blocked()); return; } // 첫 누름은 소리만 켬
-            setPlaying((v) => !v);
+            if (ended) replay();
+            else setPlaying((v) => !v);
           }}>
           {shots}
           {look && <div className="ef-look" />}

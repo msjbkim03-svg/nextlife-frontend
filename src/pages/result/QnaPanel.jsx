@@ -165,8 +165,8 @@ function QnaPanel({ lifeId, guestToken: linkToken, r, happyAge, costume }) {
           </div>
         </div>
 
-        {list.map((qa) => (
-          <div key={qa.qaId} className={styles.pair}>
+        {list.map((qa, idx) => (
+          <div key={qa.qaId ?? idx} className={styles.pair}>
             <div className={styles.me}><div className={styles.bubble}>{qa.question}</div></div>
             <div className={styles.them}>
               {avatar}

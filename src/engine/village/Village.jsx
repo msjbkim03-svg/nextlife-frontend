@@ -22,6 +22,7 @@ import Figure, { ParkedRide } from './Figure';
 import Pet from './Pet';
 import { lookOf, ageGroup, COSTUMES } from './costumeData';
 import { familyLook } from './familyLook';
+import { ro } from '../play/lifeText';
 import './village.css';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -1295,11 +1296,18 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
       held.key = null;
       target.current = { scene: sceneRef.current, x: pos.current }; // 지금 자리에서 멈춤
     };
+    const clearHeld = () => {
+      if (!held.key) return;
+      held.key = null;
+      target.current = { scene: sceneRef.current, x: pos.current }; // 탭 전환 시 걷기 고착 방지
+    };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearHeld);
     return () => {
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearHeld);
     };
   }, []);
 
@@ -1393,7 +1401,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
       </div>
       {away && (
         <div className="v-lock">
-          {house.kind === 'barracks' ? '군 복무 중엔 이동할 수 없습니다' : '수감 중엔 이동할 수 없습니다'}
+          {house.kind === 'barracks' ? '군 복무 중엔 이동할 수 없어요' : '수감 중엔 이동할 수 없어요'}
         </div>
       )}
       {houseSeen.pop && (
@@ -1409,11 +1417,11 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
       {/* 양 끝: 옆 장소로 */}
       {prev && !away && (
         <button type="button" className="v-edge left" onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => go(scene - 1, 82)} aria-label={prev.name + '(으)로 가기'}>◀ {prev.name}</button>
+          onClick={() => go(scene - 1, 82)} aria-label={`${ro(prev.name)} 가기`}>◀ {prev.name}</button>
       )}
       {next && !away && (
         <button type="button" className="v-edge right" onPointerDown={(e) => e.stopPropagation()}
-          onClick={() => go(scene + 1, 18)} aria-label={next.name + '(으)로 가기'}>{next.name} ▶</button>
+          onClick={() => go(scene + 1, 18)} aria-label={`${ro(next.name)} 가기`}>{next.name} ▶</button>
       )}
 
       {/* 마을 지도: 장소 점 + 지금 위치 */}

@@ -7,8 +7,7 @@
     <title>환승인생</title>
     <!-- PWA (12/11): 휴대폰 '홈 화면에 추가' → 주소창 없이 앱처럼 열림 -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <meta name="theme-color" content="#e6ebf1" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#27303f" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#e6ebf1" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -23,11 +22,17 @@
     <meta property="og:image" content="https://www.nextlife.now/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <!-- 테마: 화면을 그리기 전에 붙여서 깜빡임 없게 (기본 = 라이트 노을 코랄, 저장된 값이 dark 면 밤하늘) -->
+    <!-- 테마: 화면을 그리기 전에 붙여서 깜빡임 없게 (기본 = 라이트 안개 회청, 저장된 값이 dark 면 밤하늘) -->
     <script>
-      try { if (localStorage.getItem('theme') === 'dark') document.documentElement.dataset.theme = 'dark'; } catch (e) {}
+      try {
+        if (localStorage.getItem('theme') === 'dark') {
+          document.documentElement.dataset.theme = 'dark';
+          var tc = document.querySelector('meta[name="theme-color"]');
+          if (tc) tc.setAttribute('content', '#27303f');
+        }
+      } catch (e) {}
     </script>
-    <!-- 첫 로딩 화면 (라이트 고정): 기본 캐릭터가 팔을 옆으로 펴고 위·가운데·아래·가운데로 흔듦
+    <!-- 첫 로딩 화면: 기본 캐릭터가 팔을 옆으로 펴고 위·가운데·아래·가운데로 흔듦
          팔 그림 4장을 0.12초씩 번갈아 보여줌 / React 가 #root 를 그리면 저절로 사라짐 -->
     <style>
       .boot {
@@ -35,6 +40,9 @@
         display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
         background: #e6ebf1; color: #566173;
         font: 14px/1.4 system-ui, -apple-system, 'Malgun Gothic', sans-serif;
+      }
+      html[data-theme='dark'] .boot {
+        background: #27303f; color: #adb8cc;
       }
       .boot-fig { overflow: visible; }
       .boot-text { margin: 0; }
@@ -66,7 +74,7 @@
           <rect x="6" y="1" width="6" height="1" fill="#3a2c26"/><rect x="5" y="2" width="8" height="1" fill="#3a2c26"/><rect x="4" y="3" width="10" height="1" fill="#3a2c26"/><rect x="3" y="4" width="12" height="1" fill="#3a2c26"/><rect x="8" y="-1" width="2" height="1" fill="#2e2a33"/><rect x="9" y="0" width="2" height="1" fill="#2e2a33"/><rect x="8" y="0" width="2" height="1" fill="#3a2c26"/><rect x="9" y="4" width="1" height="1" fill="#f2c9a0"/><rect x="3" y="5" width="1" height="1" fill="#3a2c26"/><rect x="14" y="5" width="1" height="1" fill="#3a2c26"/><rect x="2" y="6" width="2" height="2" fill="#3a2c26"/><rect x="14" y="6" width="2" height="2" fill="#3a2c26"/><rect x="6" y="2" width="5" height="1" fill="#ffffff" opacity="0.26"/><rect x="5" y="3" width="2" height="1" fill="#ffffff" opacity="0.16"/>
           <rect x="6" y="7" width="1" height="2" fill="#2e2a33"/><rect x="11" y="7" width="1" height="2" fill="#2e2a33"/><rect x="4" y="9" width="1" height="1" fill="#f29a9a"/><rect x="13" y="9" width="1" height="1" fill="#f29a9a"/>
         </svg>
-        <p class="boot-text">로딩중...</p>
+        <p class="boot-text">로딩 중...</p>
       </div>
     </div>
     <script type="module" src="/src/main.jsx"></script>

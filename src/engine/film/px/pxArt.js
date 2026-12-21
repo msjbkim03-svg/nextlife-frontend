@@ -105,7 +105,7 @@ export function window2(px, x, y, w, h, sky, night, curtain, t = 0) {
   });
 }
 export function frame(px, x, y, w = 12, h = 10, kind = 0) {
-  px.rect(x + 1, y + 1, w, h, '#1c142633'.slice(0, 7));
+  px.alpha(0.2, () => px.rect(x + 1, y + 1, w, h, '#1c1426'));
   px.rect(x, y, w, h, '#a8805a'); px.rect(x, y, w, 1, '#c9a074');
   px.rect(x + 1, y + 1, w - 2, h - 2, ['#cfe3f0', '#f6e6c8', '#f6d0c0'][kind % 3]);
   if (kind % 3 === 0) { px.ridge([[x + 1, y + h - 3], [x + w * 0.4, y + 3], [x + w * 0.6, y + 5], [x + w - 1, y + 4]], '#7fa98a', y + h - 1); px.px(x + w - 3, y + 2, '#ffd37a'); }

@@ -6,7 +6,7 @@ function OptionGrid({ items, selected, onPick }) {
   return (
     <div className="option-grid">
       {items.map((it) => (
-        <button key={it.value} className={'option-card' + (selected === it.value ? ' on' : '')}
+        <button key={it.value} type="button" className={'option-card' + (selected === it.value ? ' on' : '')}
           onClick={() => onPick(it.value)}>
           {it.label}
           {it.sub && <small>{it.sub}</small>}

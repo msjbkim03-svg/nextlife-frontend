@@ -222,7 +222,7 @@ export default function useBgm(src = '/audio/bgm-play.mp3') {
       const s = synthRef.current;
       if (!s) return;
       s.start();
-      s.setVolume(volume);
+      s.setVolume(volume, 0.08);
     } else if (synthRef.current) {
       const s = synthRef.current;
       s.setVolume(0, 0.6);

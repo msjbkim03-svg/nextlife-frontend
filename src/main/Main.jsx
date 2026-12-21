@@ -11,7 +11,7 @@
 //     (12/07: 0명이면 빨간 점 없음, '최근에 태어난 인생을 보여 줘요' 안내 줄도 없앰)
 //     (12/07: 떠남 = 1시간 안에 떠난 사람만 흩어지는 별가루로, 오래될수록 흐리게 + 새로 떠나면 지구본 아래 한 줄 알림 8초)
 //   - 실시간 숫자: useAsiaCounter() = 유엔 세계인구전망 2024 아시아 통계로 계산 (그대로 써도 됨)
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import client from '../api/api';
 import Button from '../common/ui/Button';
@@ -44,26 +44,25 @@ function Main() {
   const isLogin = !!localStorage.getItem('token'); // 토큰이 있으면 로그인 상태
   const [decade, setDecade] = useState(1980);
   const [spinning, setSpinning] = useState(false);
-  const [luck, setLuck] = useState(false); // 운명이 골라 준 시대인지 (칸에 금색 표시)
-  const timers = useRef([]);
-  const [current, setCurrent] = useState(null);       // 진행 중인 인생 (없으면 null) - H01 이어서 살기
+  const [rawCurrent, setRawCurrent] = useState(null);   // 진행 중인 인생 (없으면 null) - H01 이어서 살기
   const [askDecade, setAskDecade] = useState(null);    // 포기 확인 창에 띄운 시대 (null 이면 창 닫힘)
   const range = decade === 2020 ? '2020 – 현재' : decade + ' – ' + (decade + 9);
+  const guestToken = typeof window !== 'undefined' ? localStorage.getItem('guestToken') : null;
+  const current = (isLogin || guestToken) ? rawCurrent : null;
 
   const counter = useAsiaCounter();
   const feed = useRealFeed();
 
-  useEffect(() => () => timers.current.forEach(clearTimeout), []);
-
   // 진행 중인 인생 확인 (H01) - 회원은 토큰(api.js 가 자동으로 붙임), 비회원은 guestToken 으로
   //   있으면 200 + 인생 정보 → [이어서 살기] 켜기 / 없으면 404 → 그대로 꺼 둠
   useEffect(() => {
-    const guestToken = localStorage.getItem('guestToken');
-    if (!isLogin && !guestToken) return; // 둘 다 없으면 진행 중인 인생도 없음
+    if (!isLogin && !guestToken) return undefined;
+    let alive = true;
     client.get('/api/engine/current', { params: { guestToken } })
-      .then((res) => setCurrent(res.data))
-      .catch(() => setCurrent(null));
-  }, [isLogin]);
+      .then((res) => { if (alive) setRawCurrent(res.data); })
+      .catch(() => { if (alive) setRawCurrent(null); });
+    return () => { alive = false; };
+  }, [isLogin, guestToken]);
 
   // 태어나기: 회원은 퀘스트 설정(C01) → 비회원은 바로 출생(C02)
   const startBirth = (d) => {
@@ -81,7 +80,6 @@ function Main() {
 
   const choose = (d) => {
     setDecade(d);
-    setLuck(false);
   };
 
   // 아무 시대에나: 누르면 바로 무작위 시대로 태어나기 (궤도 돌리는 연출 없이)
@@ -107,7 +105,7 @@ function Main() {
           <p className="ms-lead">시대를 고르면 나라, 성별, 집안 형편이 무작위로 정해집니다. 매년 선택하며 한 사람의 일생을 끝까지 살아 보세요.</p>
 
           <div className="ms-acts">
-            <Button type="primary" size="lg" className={'ms-cta' + (luck ? ' luck' : '')} title={range} disabled={spinning} onClick={() => goBirth(decade)}>
+            <Button type="primary" size="lg" className="ms-cta" title={range} disabled={spinning} onClick={() => goBirth(decade)}>
               <StarIcon size={14} color="var(--on-primary)" />{decade}년대에 태어나기
             </Button>
             {/* 이어서 살기 (H01): 진행 중인 인생이 있을 때만 켜짐 → 게임 화면이 GET /api/engine/current 로 다시 불러옴 */}
@@ -138,7 +136,7 @@ function Main() {
           <p className="ms-notice" aria-live="polite">
             {feed.notice && (
               <span key={feed.notice.id}>
-                방금 {feed.notice.country}에서 <b>{feed.notice.name}</b>님이 {feed.notice.deathAge}세로 떠났어요
+                방금 {feed.notice.country}에서 <b>{feed.notice.name}</b> 님이 {feed.notice.deathAge ?? '?'}세로 떠났어요
               </span>
             )}
           </p>
@@ -168,6 +166,7 @@ function Main() {
             ),
           }))} />
           {feed.ok && !feed.died.length && <p className="ms-empty">아직 삶을 마친 사람이 없어요.</p>}
+          {feed.ok === false && <p className="ms-empty">목록을 불러오지 못했어요.</p>}
         </Panel>
         <Panel className="ms-c3">
           <div className="col" style={{ gap: 12 }}>

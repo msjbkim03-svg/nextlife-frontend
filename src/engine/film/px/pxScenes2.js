@@ -549,7 +549,7 @@ export function school(px, t, v) {
   px.rect(120, 40, 136, G - 46, '#f2ece0'); px.rect(117, 36, 142, 4, '#c9544a'); px.hl(117, 258, 36, '#e07a6a');
   for (let x = 126; x < 252; x += 16) { bwin(px, x, 46, 11, 9, false, true); bwin(px, x, 62, 11, 9, false, false); }
   px.rect(176, 26, 24, 14, '#f2ece0'); px.disc(188, 32, 4, '#ffffff'); px.ring(188, 32, 4, '#5a5460'); px.line(188, 32, 188, 29, '#3a3440'); px.line(188, 32, 190, 32, '#3a3440');
-  px.vl(240, 14, 40, '#8a8478'); px.rect(241, 15, 12, 8, '#ffffff'); px.disc(247, 19, 2, '#d84a4a');
+  px.vl(240, 14, 40, '#8a8478'); px.rect(241, 15, 12, 8, '#3f6aa8'); px.rect(241, 18, 12, 2, '#f2c230');
   ground(px, c, false, G - 6, 'sc', false);
   px.rect(150, G - 6, 50, H - G + 6, mix(c.road, '#d8c8b0', 0.4));
   // 정문 (기둥 · 문패 · 풍선 아치 · 현수막)
