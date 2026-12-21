@@ -39,6 +39,7 @@
 
 .pp-notice {
   position: fixed; left: 50%; top: 140px; transform: translateX(-50%); z-index: 60;
+  width: max-content; max-width: calc(100vw - 32px); text-align: center;
   padding: 8px 18px; border-radius: var(--radius-pill);
   background: var(--ink); color: var(--bg); font-size: 13px;
   box-shadow: var(--shadow);
@@ -85,13 +86,13 @@
 
 /* ───── 인생 기록 (나이 | 문장) ───── */
 .pp-feed { list-style: none; margin: 0; padding: 0; max-height: 640px; overflow-y: auto; overscroll-behavior: contain; }
-.pp-feed li {
+.pp-feed > li {
   display: grid; grid-template-columns: 3.4em minmax(0, 1fr); gap: 10px;
   padding: 9px 0; border-bottom: 1px solid var(--line);
   font-size: 14.5px;
   animation: pp-in 0.4s ease;
 }
-.pp-feed li:last-child { border-bottom: 0; }
+.pp-feed > li:last-child { border-bottom: 0; }
 .pp-feed .a { font-family: var(--font-mono); font-size: 12px; color: var(--ink-light); padding-top: 3px; }
 .pp-feed li.fk-big .x { font-weight: 650; color: var(--ink); }
 /* 중요도 단계 (11/23 세분화): 큰 일은 옅은 바탕 + 왼쪽 줄로 떠 보이게, 작은 일은 글씨 색만 */
@@ -105,9 +106,9 @@
 .pp-feed li.fk-ms .a { color: var(--teal); }
 .pp-feed li.fk-ms2 .x { color: var(--teal); font-weight: 500; }
 /* 중요도 단계 (11/23): 크게 잘된 일은 금색 ★, 날마다의 작은 일은 작고 흐리게 (큰 일이 먼저 눈에 들어오게) */
-.pp-feed li.fk-gain { background: rgba(212, 160, 23, 0.12); box-shadow: inset 3px 0 0 var(--gold, #d4a017); }
-.pp-feed li.fk-gain .x { color: var(--gold, #d4a017); font-weight: 700; }
-.pp-feed li.fk-gain .a::after { content: ' ★'; color: var(--gold, #d4a017); font-size: 10px; vertical-align: 1px; }
+.pp-feed li.fk-gain { background: color-mix(in srgb, var(--yellow) 12%, transparent); box-shadow: inset 3px 0 0 var(--yellow); }
+.pp-feed li.fk-gain .x { color: var(--yellow); font-weight: 700; }
+.pp-feed li.fk-gain .a::after { content: ' ★'; color: var(--yellow); font-size: 10px; vertical-align: 1px; }
 .pp-feed li.fk-daily .x { color: var(--ink-sub); font-size: 13.5px; }
 .pp-feed li.fk-daily .a { opacity: 0.75; }
 .pp-feed li.fk-hist .x { color: var(--ink-sub); font-size: 14px; border-left: 2px solid var(--line-strong); padding-left: 8px; }
@@ -179,7 +180,7 @@
   width: min(620px, 100%);
   background: var(--panel);
   border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border-radius: var(--radius-lg);
   box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.45);
   overflow: hidden;
   animation: rise-in 0.25s var(--ease);
@@ -220,6 +221,7 @@
 @media (max-width: 560px) {
   .shop-row { grid-template-columns: minmax(0, 1fr) auto; }
   .shop-pr { grid-column: 1; }
+  .shop-why { white-space: normal; }
 }
 
 /* 기록 줄 안의 돈: 들어온 돈 초록 · 나간 돈(대출·이자 포함) 빨강 */
@@ -234,7 +236,7 @@
 .pp-quests li.done b::after { content: ' ✓'; }
 
 /* 나라 국기 (출생·거주·마을 설명·또래·나라 패널) */
-.pp-flag { display: inline-block; width: 18px; height: 12px; margin-right: 5px; vertical-align: -1px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.pp-flag { display: inline-block; width: 18px; height: 12px; margin-right: 5px; vertical-align: -1px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent); }
 
 /* 지난 1년 순자산 줄: 누르면 돈 내역 */
 .pp-ledger-b { all: unset; cursor: pointer; display: inline; }
@@ -242,12 +244,12 @@
 .pp-ledger-b i { font-style: normal; margin-left: 4px; color: var(--ink-sub); }
 .pp-ledger-d { list-style: none; margin: 6px 0 2px; padding: 8px 10px; border-radius: 10px; background: var(--panel-2, rgba(0,0,0,0.04)); display: grid; gap: 3px; font-size: 12.5px; }
 .pp-ledger-d li { display: flex; justify-content: space-between; gap: 12px; }
-.pp-ledger-d .neg { color: var(--stat-health); }
-.pp-ledger-d .pos { color: var(--stat-relation); }
-.pp-qdone { font-style: normal; font-size: 11px; color: var(--stat-relation); margin-left: 4px; }
+.pp-ledger-d .neg { color: var(--red); }
+.pp-ledger-d .pos { color: var(--green); }
+.pp-qdone { font-style: normal; font-size: 11px; color: var(--teal); margin-left: 4px; }
 /* 끝날 때 판정하는 퀘스트(이민·재산·행복)를 지금 채우는 중 (11/23) */
 .pp-quests li.now b { color: var(--ink); }
-.pp-qnow { font-style: normal; font-size: 11px; color: var(--gold, #d4a017); margin-left: 4px; }
+.pp-qnow { font-style: normal; font-size: 11px; color: var(--yellow); margin-left: 4px; }
 
 /* 다른 단추와 같은 글꼴 · 크기 · 높이 (끝난 인생 칸 .pp-end 와 이름이 겹쳐 글자가 위로 쏠렸던 것) */
 .pp-endbox { display: flex; flex-direction: column; gap: 12px; max-width: 420px; }
@@ -399,9 +401,33 @@
 .dk-pass-dl dd .pp-flag { margin-right: 4px; vertical-align: -1px; }
 .dk-pass-dl .dk-dd-sub { display: inline-block; white-space: nowrap; color: var(--ink-sub); font-weight: 500; } /* 나라 뒤 연도 · 동네: 칸이 좁으면 통째로 다음 줄로 (12/17) */
 
-/* 신원 기록 아랫단: 타고난 특성 칩 */
-.dk-pass-tr { position: relative; display: flex; flex-direction: column; gap: 7px; padding: 12px 14px 14px; border-top: 1px dashed color-mix(in srgb, var(--tier-edge) 40%, var(--line)); background: color-mix(in srgb, var(--tier) 7%, transparent); }
-.dk-pass-tr-h { font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; color: var(--ink-light); }
+/* 신원 기록 아랫단: 타고난 특성 · 나의 목표 통합 접이식 서랍 */
+.dk-pass-fold { position: relative; border-top: 1px dashed color-mix(in srgb, var(--tier-edge) 40%, var(--line)); background: color-mix(in srgb, var(--tier) 6%, transparent); }
+.dk-fold-sec + .dk-fold-sec { border-top: 1px dashed color-mix(in srgb, var(--tier-edge) 28%, var(--line)); }
+.dk-fold-btn {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px 14px;
+  border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+  transition: background 0.15s;
+}
+.dk-fold-btn:hover { background: color-mix(in srgb, var(--tier) 10%, transparent); }
+.dk-fold-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.dk-fold-l, .dk-fold-r { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+.dk-fold-l b { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+.dk-fold-ic { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; font-size: 12.5px; flex: none; background: color-mix(in srgb, var(--green) 14%, var(--panel)); }
+.dk-fold-ic.quest { background: color-mix(in srgb, var(--primary) 13%, var(--panel)); color: var(--pick-ink); }
+.dk-fold-ic svg { width: 12px; height: 12px; }
+.dk-fold-tag { font-style: normal; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--panel); border: 1px solid color-mix(in srgb, var(--green) 35%, var(--line)); color: var(--ink-sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-fold-r small { font-family: var(--font-mono); font-size: 11px; color: var(--ink-light); white-space: nowrap; }
+.dk-fold-cnt { font-style: normal; font-family: var(--font-mono); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: var(--radius-pill); background: var(--panel); border: 1px solid var(--line-strong); color: var(--ink-sub); white-space: nowrap; }
+.dk-fold-cnt.now { border-color: color-mix(in srgb, var(--yellow) 50%, var(--line)); color: var(--yellow); }
+.dk-fold-cnt.done { border-color: color-mix(in srgb, var(--teal) 45%, var(--line)); background: color-mix(in srgb, var(--teal) 12%, var(--panel)); color: var(--teal); }
+.dk-fold-arr { font-style: normal; font-size: 12px; color: var(--ink-light); transition: transform 0.2s ease; }
+.dk-fold-sec.is-open .dk-fold-arr { transform: rotate(180deg); color: var(--ink); }
+.dk-fold-body { padding: 2px 14px 13px; animation: dk-fold-in 0.18s ease-out; }
+@keyframes dk-fold-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* 펼쳐진 타고난 특성 칩 */
+.dk-pass-tr { display: flex; flex-direction: column; gap: 6px; }
 .dk-pass-tr ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .dk-pass-tr li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 5px; max-width: 100%; padding: 4px 9px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line-strong); font-size: 12px; }
 .dk-pass-tr li b { font-weight: 700; }
@@ -411,6 +437,17 @@
 .dk-pass-tr li.on em { color: var(--pick-ink); font-weight: 600; }
 .dk-pass-tr li.tmp { border-color: color-mix(in srgb, var(--green) 35%, var(--line)); }
 .dk-pass-tr p { margin: 0; font-size: 11px; color: var(--ink-light); }
+
+/* 펼쳐진 나의 목표 (여권 카드 안 컴팩트 스타일) */
+.dk-pass-goals ul { display: flex; flex-direction: column; gap: 6px; }
+.dk-pass-goals li { position: relative; padding: 8px 10px 8px 12px; border-radius: 11px; background: var(--panel); border: 1px solid var(--line-strong); }
+.dk-pass-goals li::before { content: ''; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3.5px; border-radius: 0 3px 3px 0; background: var(--ink-light); }
+.dk-pass-goals li.now::before { background: var(--yellow); }
+.dk-pass-goals li.done { background: color-mix(in srgb, var(--teal) 10%, var(--panel)); border-color: color-mix(in srgb, var(--teal) 35%, var(--line)); }
+.dk-pass-goals li.done::before { background: var(--teal); }
+.dk-pass-goals li b { font-size: 13px; }
+.dk-pass-goals li small { font-size: 11.5px; }
+.dk-pass-goals li .pp-qgoal { margin-top: 5px; padding-top: 5px; border-top: 1px dashed var(--line-strong); color: var(--ink-sub); }
 
 /* ───── 살림 통장 ───── */
 .dk-wallet { padding: 14px; }
@@ -497,17 +534,20 @@
 /* ───── 가운데: 마을 ───── */
 .dk-world { border-radius: 20px; overflow: hidden; border: 1px solid var(--line-strong); background: var(--panel); box-shadow: var(--shadow); }
 .dk-world .village { border: 0; border-radius: 0; }
+.dk-world > :last-child { border-bottom: 0; }
 
-/* 마을 아래: 비회원 안내 + 올해의 생활 리듬 */
+/* 마을 아래: 비회원 안내 + 올해의 생활 리듬 독립 카드 */
 .dk-world-guest {
-  display: flex; align-items: center; gap: 8px; margin: 10px 16px 0; padding: 6px 12px;
+  display: flex; align-items: center; gap: 8px; margin: 10px 16px 12px; padding: 6px 12px;
   border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line);
   font-size: 12px; line-height: 1.4; color: var(--ink-sub);
 }
 .dk-world-guest svg { flex: none; color: var(--pick-ink); }
 .dk-world-guest b { color: var(--ink); font-weight: 700; }
-.dk-rhythm { display: flex; align-items: center; gap: 10px 14px; padding: 10px 16px 12px; }
-.dk-rhythm.need { background: color-mix(in srgb, var(--primary) 6%, var(--panel)); animation: dk-rneed 1.8s ease-in-out infinite; }
+.dk-rhythm-card { padding: 13px 16px; }
+.dk-rhythm-card.need { background: color-mix(in srgb, var(--primary) 6%, var(--panel)); animation: dk-rneed 1.8s ease-in-out infinite; }
+.dk-rhythm { display: flex; align-items: center; gap: 10px 14px; padding: 0; }
+.dk-rhythm.need { background: transparent; animation: none; }
 .dk-rhythm-h { flex: none; width: 112px; display: flex; flex-direction: column; gap: 2px; font-family: var(--font-display); font-size: 15px; line-height: 1.25; }
 .dk-rhythm-h small { font-family: var(--font-body); font-size: 11px; color: var(--ink-light); }
 .dk-rhythm.need .dk-rhythm-h small { color: var(--pick-ink); font-weight: 700; }
@@ -576,17 +616,17 @@
 .dk-now-rest li.t-hist::before { background: var(--blue); }
 .dk-now.t-alert { animation: dk-alert 1.6s ease-in-out 2; }
 
-/* ───── 컨디션 (가운데, 4칸 한 줄) ───── */
+/* ───── 컨디션 (왼쪽 살림 통장 위, 2×2 배치) ───── */
 .dk-cond .dk-h { margin-bottom: 12px; }
-.dk-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
-.dk-st { position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--c) 8%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 22%, var(--line)); }
-.dk-st-ring { position: relative; flex: none; width: 46px; height: 46px; display: grid; place-items: center; }
+.dk-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.dk-st { position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 14px; background: color-mix(in srgb, var(--c) 8%, var(--panel)); border: 1px solid color-mix(in srgb, var(--c) 22%, var(--line)); min-width: 0; }
+.dk-st-ring { position: relative; flex: none; width: 42px; height: 42px; display: grid; place-items: center; }
 .dk-st-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .dk-st-track { fill: none; stroke: var(--line); stroke-width: 4.5; }
 .dk-st-val { fill: none; stroke: var(--c); stroke-width: 4.5; stroke-linecap: round; transition: stroke-dasharray 0.6s ease; }
-.dk-st-ring b { position: relative; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
-.dk-st-l { display: inline-flex; align-items: center; gap: 5px; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
-.dk-st-l .pp-stat-i { width: 14px; height: 14px; }
+.dk-st-ring b { position: relative; font-size: 14px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.dk-st-l { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.dk-st-l .pp-stat-i { width: 13px; height: 13px; flex: none; }
 .dk-st.low { border-color: var(--red-line); animation: dk-low 1.4s ease-in-out infinite; }
 .dk-st.low .dk-st-ring b { color: var(--red); }
 .dk-st-pop {
@@ -600,23 +640,49 @@
 /* ───── 올해의 생활 리듬 ───── */
 .dk-end p { margin: 8px 0; }
 
-/* ───── 오른쪽: 살아온 이야기 (높이는 왼쪽·가운데가 정하고, 안에서 굴림) ───── */
-.dk-log { display: flex; flex-direction: column; min-height: 0; }
+/* ───── 오른쪽: 살아온 이야기 (높이는 왼쪽·가운데가 정하고, 안에서 굴림 · 해별 챕터 헤더 + 사건 종류별 위계) ───── */
+.dk-log { display: flex; flex-direction: column; min-height: 0; padding: 16px 12px 16px 16px; }
 .dk-log-body { position: relative; flex: 1; min-height: 360px; }
-.dk-log-body > * { position: absolute; inset: 0; overflow-y: auto; padding-right: 6px; margin: 0; }
+.dk-log-body > * { position: absolute; inset: 0; overflow-y: auto; padding-right: 6px; margin: 0; scrollbar-width: thin; scrollbar-color: var(--line-strong) transparent; }
 .dk-log-body > p { position: static; }
-.dk-feed { max-height: none; }
-.dk-feed li { position: relative; grid-template-columns: 3.4em minmax(0, 1fr); border-bottom: 0; padding: 6px 8px; font-size: 14px; } /* 모든 줄 좌우 8px: 바탕 칠한 큰 일 줄과 나이 · 시간 줄 · 글이 한 줄로 맞게 (12/17) */
-.dk-feed li .x { position: relative; padding-left: 15px; }
-.dk-feed li .x::before { content: ''; position: absolute; left: 0; top: -7px; bottom: -7px; width: 2px; background: var(--line); }
-.dk-feed li.is-first .x::after { content: ''; position: absolute; left: -4px; top: 6px; width: 10px; height: 10px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--line-strong); }
-.dk-feed li.is-now.is-first .x::after { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-light); }
-.dk-feed li.is-now .a { color: var(--pick-ink); font-weight: 700; }
-.dk-feed li.is-first { margin-top: 6px; }
-.dk-feed li:first-child { margin-top: 0; }
-.dk-feed li.fk-bad, .dk-feed li.fk-loss, .dk-feed li.fk-gain, .dk-feed li.fk-ms, .dk-feed li.fk-alert { padding-left: 8px; padding-right: 8px; }
-.dk-feed li.fk-alert .x, .dk-feed li.fk-hist .x { padding-left: 15px; border-left: 0; }
-.dk-feed li .a:empty::after { content: none; } /* 같은 해 두 번째 줄부터는 나이 칸이 비니 ★ · ◆ 같은 표시만 덩그러니 남지 않게 */ /* 시간 줄(왼쪽 세로줄) 자리를 다른 줄과 똑같이 */
+.dk-feed { max-height: none; padding-left: 0; }
+/* 직계 > li 로 한정해 중첩된 .pp-ledger-d li(자산 펼침 내역)의 flex 레이아웃을 덮어쓰지 않음 */
+.dk-feed > li { position: relative; display: block; margin-left: 20px; border-bottom: 0; padding: 9px 2px; font-size: 13.5px; line-height: 1.62; color: var(--ink); }
+.dk-feed > li::after { content: ''; position: absolute; left: -12px; top: -8px; bottom: -8px; width: 2px; background: var(--line); pointer-events: none; }
+:where(.dk-feed > li:not(.dk-age-hd) + li:not(.dk-age-hd)) { border-top: 1px dashed color-mix(in srgb, var(--line) 75%, transparent); }
+.dk-feed > li.dk-age-hd { display: flex; align-items: center; gap: 8px; padding: 18px 0 8px; animation: none; }
+.dk-feed > li.dk-age-hd:first-child { padding-top: 2px; }
+.dk-feed > li.dk-age-hd:first-child::after { top: 13px; }
+.dk-feed > li:last-child::after { bottom: 8px; }
+.dk-feed > li.dk-age-hd::before { content: ''; position: absolute; left: -16px; top: 24px; z-index: 1; width: 10px; height: 10px; border-radius: 50%; background: var(--panel); box-shadow: inset 0 0 0 2.5px var(--line-strong); pointer-events: none; }
+.dk-feed > li.dk-age-hd:first-child::before { top: 8px; }
+.dk-feed > li.dk-age-hd.is-now::before { background: var(--primary); box-shadow: 0 0 0 4px var(--primary-light); }
+.dk-feed > li.dk-age-hd b {
+  font-family: var(--font-mono); font-size: 12px; font-weight: 700; line-height: 1;
+  padding: 4px 9px; border-radius: var(--radius-pill);
+  background: var(--panel-2); border: 1px solid var(--line-strong); color: var(--ink); white-space: nowrap;
+}
+.dk-feed > li.dk-age-hd.is-now b { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.dk-feed > li.dk-age-hd span { flex: 1; display: flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11px; color: var(--ink-light); white-space: nowrap; }
+.dk-feed > li.dk-age-hd span::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-strong), transparent); }
+.dk-feed > li .x { display: block; padding-left: 0; }
+.dk-feed .pp-q {
+  display: flex; width: fit-content; align-items: center; gap: 4px; margin-bottom: 5px; padding: 2px 8px; border-radius: 6px;
+  background: color-mix(in srgb, var(--primary) 9%, var(--panel-2)); font-size: 11.5px; font-weight: 600; color: var(--pick-ink); line-height: 1.35;
+}
+.dk-feed .pp-q::before { content: '▸'; color: var(--primary); }
+.dk-feed .effects { margin-top: 6px; }
+.dk-feed > li.fk-big .x { font-weight: 600; color: var(--ink); }
+.dk-feed > li.fk-bad, .dk-feed > li.fk-loss, .dk-feed > li.fk-gain, .dk-feed > li.fk-ms, .dk-feed > li.fk-alert { margin: 6px 0 6px 20px; padding: 9px 11px; border-radius: 10px; border-top: 0; }
+.dk-feed > li.fk-ledger {
+  margin: 6px 0 6px 20px; padding: 6px 10px; border-radius: 9px;
+  background: var(--panel-2); border: 1px solid var(--line);
+}
+.dk-feed > li.fk-ledger .x { font-size: 12.5px; color: var(--ink-sub); font-weight: 500; }
+.dk-feed > li:is(.fk-bad, .fk-loss, .fk-gain, .fk-ms, .fk-alert, .fk-ledger) + li:not(.dk-age-hd) { border-top: 0; }
+.dk-feed > li.fk-alert .x { font-size: 14.5px; padding-left: 0; }
+.dk-feed > li.fk-hist .x { padding-left: 9px; border-left: 2px solid var(--line-strong); font-size: 13px; color: var(--ink-sub); }
+.dk-feed > li.fk-daily .x { font-size: 13px; color: var(--ink-sub); }
 
 /* ═════════ 아래 '삶의 기록' (줄마다 칸 높이를 맞춤) ═════════ */
 .dk-info { display: flex; flex-direction: column; gap: 18px; padding-top: 40px; }
@@ -662,6 +728,14 @@
 .dk-kin.me { border: 2px solid var(--tier-edge); background: color-mix(in srgb, var(--tier) 12%, var(--panel)); box-shadow: 0 3px 0 color-mix(in srgb, var(--tier-edge) 40%, transparent); }
 .dk-kin.me .dk-kin-face { border-color: var(--tier-edge); }
 .dk-kin.me .dk-kin-role { color: var(--tier-edge); }
+[data-theme='dark'] .dk-kin.me .dk-kin-role { color: var(--pick-ink); }
+/* 다크모드 밝은 초록/빨강 뱃지 위 글자색 대비 보정 (#fff -> 진한 남먹) */
+[data-theme='dark'] .pp-alert,
+[data-theme='dark'] .pp-endwarn b,
+[data-theme='dark'] .dk-btn em.on,
+[data-theme='dark'] .dk-tierpop,
+[data-theme='dark'] .dk-st-pop.up,
+[data-theme='dark'] .dk-st-pop.dn { color: #1a2230; }
 .dk-kin.sm { width: auto; min-width: 128px; min-height: 0; grid-template-columns: 38px auto; padding: 8px 12px 8px 8px; }
 .dk-kin.sm .dk-kin-face { width: 38px; height: 38px; }
 .dk-kin.sm .dk-kin-face .v-fig { width: 30px; margin-top: 4px; }
@@ -794,7 +868,7 @@
 .pk-meta span + span { border-left: 2px solid #3a3440; }
 .pk-meta b { font-family: var(--font-display); font-weight: 400; font-size: 15px; }
 .pk-meta i { font-style: normal; }
-.pk-draw { position: relative; display: block; flex: none; overflow: hidden; height: 168px; margin-top: -10px; border: 2px solid #3a3440; background: #fbf6ea; }
+.pk-draw { position: relative; display: block; flex: none; overflow: hidden; height: 168px; margin-top: -12px; border: 2px solid #3a3440; background: #fbf6ea; }
 /* 그림은 장면 가운데 줄만 (쪽 아래 줄글 자리를 남기게) */
 .pk-draw canvas { position: absolute; left: 0; top: 50%; width: 100%; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%) !important; image-rendering: pixelated; }
 .pk-draw-empty { position: absolute; inset: 0; display: grid; place-content: center; font-family: 'Nanum Pen Script', var(--font-display); font-size: 22px; color: #a89c84; }
@@ -839,14 +913,19 @@
 @keyframes dk-low { 50% { box-shadow: 0 0 0 4px var(--red-soft); } }
 @keyframes dk-rneed { 50% { box-shadow: inset 0 0 0 2px var(--primary); } }
 @media (prefers-reduced-motion: reduce) {
-  .dk-polaroid-cap, .dk-pass-band, .dk-wl-card-foot em, .dk-st-pop, .dk-tierpop, .dk-now-t, .dk-now, .dk-now-tag i, .dk-rhythm.need, .dk-st.low, .dk-state i { animation: none; }
+  .dk-polaroid-cap, .dk-pass-band, .dk-wl-card-foot em, .dk-st-pop, .dk-tierpop, .dk-now-t, .dk-now, .dk-rhythm-card.need, .dk-st.low, .dk-state i { animation: none; }
 }
 
 /* ───── 반응형 ───── */
 @media (max-width: 1360px) {
   .dk-grid { grid-template-columns: 280px minmax(0, 1fr) 300px; }
   .dk-bgm input[type='range'] { display: none; }
-  .dk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  /* 1280px 노트북: 여권 카드와 생활 리듬 버튼 폭 확보 */
+  .dk-pass-in { grid-template-columns: 74px minmax(0, 1fr); gap: 10px; padding: 16px 12px 14px; }
+  .dk-photo { width: 62px; height: 74px; }
+  .dk-pass-dl { grid-template-columns: 48px minmax(0, 1fr); gap: 3px 6px; }
+  .dk-rhythm { flex-direction: column; align-items: stretch; gap: 8px; }
+  .dk-rhythm-h { width: auto; flex-direction: row; align-items: baseline; gap: 8px; }
 }
 @media (max-width: 1180px) { /* 이야기는 가운데 아래로 */
   .dk-grid { grid-template-columns: 280px minmax(0, 1fr); }
@@ -864,6 +943,7 @@
   .dk-pass { order: 1; }
   .dk-world { order: 2; }
   .dk-now { order: 3; }
+  .dk-rhythm-card { order: 3; }
   .dk-cmd { order: 3; }
   .dk-cond { order: 4; }
   .dk-p-goals { order: 5; }
@@ -912,6 +992,10 @@
   .dk-now-foot { flex-wrap: wrap; }
   .dk-now-cnt { display: none; }
   .pk-page { padding: 12px 12px 10px; }
+  .pk-meta { flex-wrap: wrap; font-size: 11.5px; }
+  .pk-meta span { padding: 4px 7px; }
+  .pk-meta b { font-size: 13.5px; }
+  .dk-row-3 .dk-p-cty .dk-cty > div { flex-direction: column; align-items: flex-start; gap: 1px; }
   .dk-diarycell { padding: 8px; border-radius: 18px; }
   .pk-cover { min-height: 340px; border-radius: 10px; }
   .pk-book { border-radius: 10px; }

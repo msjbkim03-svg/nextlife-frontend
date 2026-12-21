@@ -1,11 +1,11 @@
 /* C18 인생 기록 화면 (11/25 다시 그림) - 진행 화면처럼 넓은 두 단 */
 .page { min-height: 100vh; padding: 28px 20px 64px; word-break: keep-all; } /* 한글이 낱자 중간에서 끊기지 않게 (12/18) */
 .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
-.flag { display: inline-block; vertical-align: -2px; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.flag { display: inline-block; vertical-align: -2px; border-radius: 2px; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
 
 /* ① 머리 */
 .hero { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; padding: 22px 26px;
-  background: var(--glass); backdrop-filter: var(--glass-blur); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
+  background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 1px solid var(--line); border-radius: 24px; box-shadow: var(--shadow); }
 .portrait { width: 104px; height: 104px; border-radius: 50%; display: grid; place-items: center; overflow: hidden;
   background: radial-gradient(circle at 50% 40%, var(--panel), var(--panel-2)); border: 2px solid var(--primary-line); }
 .portrait svg { width: 70px; height: auto; image-rendering: pixelated; }
@@ -21,8 +21,8 @@
 .heroActs { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 200px; }
 
 /* ② 숫자 4칸 */
-.nums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-.num { display: flex; flex-direction: column; gap: 4px; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
+.nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.num { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; }
 .numLabel { font-size: 12px; color: var(--ink-light); }
 .numVal { display: flex; align-items: center; gap: 6px; font-family: var(--font-display); font-size: 28px; font-weight: 400; color: var(--ink); line-height: 1.2; }
 .numVal small { font-size: 15px; color: var(--ink-sub); }
@@ -33,7 +33,7 @@
 .lifeBar { position: relative; height: 6px; margin-top: 4px; border-radius: 999px; background: var(--panel-2); }
 .lifeBar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--primary); }
 .numSrc { margin-top: 2px; font-size: 11px; color: var(--ink-light); line-height: 1.4; } /* 12/11 생명표 출처 */
-.lifeBar s { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--ink); text-decoration: none; }
+.lifeBar s { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: var(--ink); text-decoration: none; }
 
 /* 두 단 */
 .grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
@@ -117,14 +117,16 @@
   .heroActs { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; min-width: 0; }
 }
 @media (max-width: 560px) {
-  .nums { grid-template-columns: 1fr 1fr; gap: 8px; }
-  .num { padding: 12px 14px; border-radius: 14px; }
+  .page { padding: 18px 14px 56px; }
+  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .num { padding: 12px 13px; border-radius: 14px; }
   .numVal { font-size: 22px; }
   .numSub { font-size: 11px; }
-  .hero { grid-template-columns: 1fr; text-align: center; justify-items: center; }
+  .hero { grid-template-columns: 1fr; padding: 18px 16px; border-radius: 18px; text-align: center; justify-items: center; gap: 14px; }
+  .name { font-size: 26px; }
   .heroActs { justify-content: center; }
   .where, .moved { justify-content: center; }
-  .stats { grid-template-columns: 1fr; }
+  .logs li { grid-template-columns: 46px 1fr auto; gap: 8px; }
   .moments li { grid-template-columns: 22px 1fr auto; row-gap: 2px; }
   .moments li .mNo { grid-row: 1 / 3; }
   .moments li .mAge { flex-direction: row; align-items: baseline; gap: 6px; }
@@ -189,16 +191,16 @@
 
 /* C18-6 추모관에 올리기 창 */
 .memo { display: flex; flex-direction: column; gap: 10px; max-width: 420px; }
-.memo textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 8px;
-  background: var(--bg); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; }
-.memo textarea:focus { outline: none; border-color: var(--primary); }
+.memo textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 12px;
+  background: var(--bg-deep); color: var(--ink); font: inherit; font-size: 14px; resize: vertical; outline: 2px solid transparent; }
+.memo textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px var(--primary-light); }
 .memoFoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
 .memoErr { color: var(--red); }
 .memoActs { display: flex; justify-content: flex-end; gap: 8px; }
 
-/* 숫자 칸: 가장 행복했던 때 (11/25) */
-.numMini { margin-left: 4px; font-family: var(--font-body, inherit); font-size: 12px; color: var(--stat-happiness); font-weight: 600; }
-.clip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink); }
+/* 숫자 칸: 가장 행복했던 때 (11/25 · 라이트 모드 명암비 5.0:1 이상 확보) */
+.numMini { margin-left: 4px; font-family: var(--font-body, inherit); font-size: 12px; color: var(--yellow); font-weight: 600; }
+.clip { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--ink); }
 
 /* 큰 장면: 사진 아이콘 */
 .moments li { cursor: pointer; }
@@ -219,7 +221,7 @@
 .tipHint { margin-top: 2px; font-size: 11px; color: var(--primary); }
 
 /* 탭: 인생 기록 · 이야기 · 묻기 (11/25) */
-.mainTabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 6px; margin-top: 4px;
+.mainTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 6px; margin-top: 4px;
   background: var(--panel); border: 1px solid var(--line); border-radius: 999px; }
 .mainTabs button { display: flex; align-items: baseline; justify-content: center; gap: 8px; padding: 10px 14px; border: none; border-radius: 999px;
   background: transparent; color: var(--ink-sub); font: inherit; cursor: pointer; transition: background 0.15s, color 0.15s; }

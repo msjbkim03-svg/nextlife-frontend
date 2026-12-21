@@ -5,9 +5,9 @@
 // fresh: 새로 들어온 줄이면 true → 위에서 미끄러져 들어오고 잠깐 깜빡임 (id가 같으면 다시 안 깜빡임)
 import './ui.css';
 
-function FeedList({ items }) {
+function FeedList({ items = [] }) {
   return (
-    <ul className="feed" aria-live="polite">
+    <ul className="feed">
       {items.map((it) => (
         <li key={it.id} className={it.fresh ? 'fresh' : undefined}>
           {it.time && <span className="feed-time">{it.time}</span>}

@@ -8,17 +8,19 @@
 // - auto={{ key, sec, onStop, onOff }}: 자동 결정 중 - key 칸을 미리 표시하고 sec 초 진행 막대,
 //   "잠시 후 'OO'로/으로 넘어가요 (받침에 맞춰) · 카드를 누르면 멈춰요" + [자동 환승 끄기]. 카드(버튼 밖)를 누르면 onStop
 //   실제로 넘어가는 시간은 부모가 셈 (여기선 보여 주기만)
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 import { ro } from '../../engine/play/lifeText'; // 12/14: '(으)로'가 그대로 보이던 것 → 받침에 맞춰
 import './ui.css';
 
 function DecisionModal({ open, label = '중대 결정', meta, title, text, fact, options = [], onPick, busy, hint, footer, auto }) {
-  // 숫자 키로 고르기
+  const titleId = useId();
+  // 숫자 키로 고르기 (Ctrl/Alt/Meta 조합은 브라우저 탭 전환 등 단축키이므로 제외)
   useEffect(() => {
     if (!open) return undefined;
     const onKey = (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = e.target.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || e.target.isContentEditable) return;
       const n = parseInt(e.key, 10);
       if (n >= 1 && n <= options.length && !busy && onPick && !options[n - 1].disabled) {
         e.preventDefault();
@@ -32,14 +34,14 @@ function DecisionModal({ open, label = '중대 결정', meta, title, text, fact,
   if (!open) return null;
   return (
     <div className="dec-back">
-      <div className="dec" role="dialog" aria-modal="true" aria-labelledby="decTitle"
-        onPointerUp={(e) => { if (auto && auto.onStop && !e.target.closest('button, input, label')) auto.onStop(); }}>
+      <div className="dec" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} aria-label={title ? undefined : label}
+        onPointerUp={(e) => { if (auto && auto.onStop && !e.target.closest('button, input, textarea, select, label, a')) auto.onStop(); }}>
         <div className="dec-hd">
           <span>{label}</span>
           {meta && <span>{meta}</span>}
         </div>
         <div className="dec-bd">
-          {title && <h2 id="decTitle" className="dec-title">{title}</h2>}
+          {title && <h2 id={titleId} className="dec-title">{title}</h2>}
           {text && <p className="dec-text">{text}</p>}
           {fact && <div className="dec-fact">{fact}</div>}
           <div className="dec-ch">

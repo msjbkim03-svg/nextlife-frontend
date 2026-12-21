@@ -14,8 +14,9 @@ export default function FilmScene({ v, t = 0, cam = [0, 0, 1] }) {
   const ref = useRef(null);
   useEffect(() => {
     const cv = ref.current;
-    if (!cv) return;
+    if (!cv || !v) return;
     const g = cv.getContext('2d');
+    if (!g) return;
     g.clearRect(0, 0, W, H);
     const fn = SCENES[ALIAS[v.scene] || v.scene] || SCENES.village;
     // 장면 그림(엔딩 크레딧 · 결과 큰 장면 · 추모관 사진첩/방)에서는 탈것 빼고 머리·옷·모자만 (C21 탈것은 마을에서만)
@@ -24,10 +25,13 @@ export default function FilmScene({ v, t = 0, cam = [0, 0, 1] }) {
       fn(new Px(g), t, sv);
     } catch (e) {
       // 그림 하나가 틀려도 영상은 계속 (마을 장면으로 대신)
-      if (fn !== SCENES.village) SCENES.village(new Px(g), t, sv);
+      if (fn !== SCENES.village) {
+        try { SCENES.village(new Px(g), t, sv); } catch { /* 폴백 실패 무시 */ }
+      }
       console.warn('[film] scene', v.scene, e);
     }
   }, [v, t]);
+  if (!v) return null;
   const [cx = 0, cy = 0, z = 1] = cam || [];
   const style = { transform: `translate(${cx * 0.6}%, ${cy * 0.6}%) scale(${z * Z0})` };
   return <canvas ref={ref} className="fs2 fs-px" width={W} height={H} style={style} aria-hidden="true" />;

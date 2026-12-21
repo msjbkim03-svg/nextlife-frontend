@@ -27,7 +27,8 @@ function rand(seed) {
 export function makeFilmAudio(seed = 1) {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
-  const ctx = new AC();
+  let ctx;
+  try { ctx = new AC(); } catch { return null; }
   const out = ctx.createGain();
   out.gain.value = 0;
   const lp = ctx.createBiquadFilter();
@@ -56,6 +57,7 @@ export function makeFilmAudio(seed = 1) {
   let next = 0;   // 다음 박 시각
   let beat = 0;   // 몇 번째 8분음표
   let timer = null;
+  let closed = false;
 
   const note = (m, t, len, g) => {
     const o1 = ctx.createOscillator();
@@ -78,6 +80,12 @@ export function makeFilmAudio(seed = 1) {
   };
 
   const schedule = () => {
+    if (closed) return;
+    // 백그라운드 탭·절전 복귀 시 밀린 음을 한꺼번에 예약해 프리즈되는 것 방지
+    if (next < ctx.currentTime - 0.5) {
+      beat = Math.ceil(beat / 8) * 8;
+      next = ctx.currentTime + 0.05;
+    }
     while (next < ctx.currentTime + 1.2) {
       const bar = Math.floor(beat / 8) % CHORDS.length;
       const k = beat % 8;
@@ -99,6 +107,7 @@ export function makeFilmAudio(seed = 1) {
 
   return {
     play() {
+      if (closed) return;
       ctx.resume().catch(() => {});
       if (!timer) {
         if (next < ctx.currentTime) next = ctx.currentTime + 0.05;
@@ -111,27 +120,31 @@ export function makeFilmAudio(seed = 1) {
       out.gain.linearRampToValueAtTime(target(), now + 1.2);
     },
     pause() {
+      if (closed) return;
       clearInterval(timer);
       timer = null;
       ctx.suspend().catch(() => {});
     },
     setMuted(m) {
       muted = m;
+      if (closed) return;
       const now = ctx.currentTime;
       out.gain.cancelScheduledValues(now);
       out.gain.setValueAtTime(out.gain.value, now);
       out.gain.linearRampToValueAtTime(target(), now + 0.3);
     },
     fadeOut(sec) {
+      if (closed) return;
       const now = ctx.currentTime;
       out.gain.cancelScheduledValues(now);
       out.gain.setValueAtTime(out.gain.value, now);
       out.gain.linearRampToValueAtTime(0, now + sec);
     },
     blocked() { // 브라우저가 소리를 막고 있으면 true (한 번 눌러야 풀림)
-      return ctx.state !== 'running';
+      return !closed && ctx.state !== 'running';
     },
     close() {
+      closed = true;
       clearInterval(timer);
       timer = null;
       ctx.close().catch(() => {});

@@ -45,10 +45,10 @@ function Flag({ cc }) {
 // 그래프 칸에 {...hov(<TipBody … />)} 를 붙이면 마우스를 올렸을 때 커서 옆에 뜸
 function Tip({ tip }) {
   if (!tip) return null;
-  const W = 250;
+  const W = Math.min(250, window.innerWidth - 16);
   const left = Math.max(8, Math.min(tip.x + 14, window.innerWidth - W - 8));
   const below = tip.y + 190 < window.innerHeight; // 아래 자리가 모자라면 커서 위로
-  const pos = below ? { top: tip.y + 16 } : { bottom: window.innerHeight - tip.y + 12 };
+  const pos = below ? { top: Math.max(8, tip.y + 16) } : { bottom: Math.max(8, window.innerHeight - tip.y + 12) };
   return createPortal(<div className={styles.tip} role="status" style={{ left, width: W, ...pos }}>{tip.c}</div>, document.body);
 }
 
@@ -385,7 +385,7 @@ function DailyChart({ days, hov }) {
       <div className={styles.dAxis} aria-hidden="true">
         {ticks.map((t) => <span key={t} style={{ bottom: pct(t) + '%' }}>{short(t)}</span>)}
       </div>
-      <div className={styles.dPlot}>
+      <div className={styles.dPlot} style={{ gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))` }}>
         {ticks.map((t) => <i key={t} className={styles.dGrid + (t === 0 ? ' ' + styles.dBase : '')} style={{ bottom: pct(t) + '%' }} />)}
         <svg className={styles.dLine} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           <polyline points={line} vectorEffect="non-scaling-stroke" />
@@ -522,19 +522,24 @@ function AgeHist({ ages, gameAge, realAge, hov }) {
         <div className={styles.hAxis} aria-hidden="true">
           {cols.map((c) => <small key={c.a}><span>{c.a === 100 ? '100+' : `${c.a}대`}</span></small>)}
         </div>
-        {/* 평균 수명 알약 (점 = 정확한 나이 자리) */}
-        {marks.length > 0 && (
-          <div className={styles.hPills} aria-label={marks.map((m) => `${m.text} ${one(m.age)}세`).join(', ')}>
-            {marks.map((m, i) => {
-              const side = marks.length === 1 ? '' : i === 0 ? styles.pinToLeft : styles.pinToRight;
-              return (
-                <span key={m.key} className={styles.hPin + ' ' + m.cls} style={{ left: ageX(m.age) }}>
-                  <em className={side}>{m.text} <b>{one(m.age)}세</b></em>
-                </span>
-              );
-            })}
-          </div>
-        )}
+        {/* 평균 수명 알약 (점 = 정확한 나이 자리, 둘 다 오른쪽 끝(>=80세)이면 2단으로 분리해 겹침 방지) */}
+        {marks.length > 0 && (() => {
+          const stack2 = marks.length === 2 && marks[1].age >= 80;
+          return (
+            <div className={styles.hPills + (stack2 ? ' ' + styles.hPills2 : '')} aria-label={marks.map((m) => `${m.text} ${one(m.age)}세`).join(', ')}>
+              {marks.map((m, i) => {
+                const side = marks.length === 1
+                  ? (m.age >= 75 ? styles.pinToLeft : m.age <= 25 ? styles.pinToRight : '')
+                  : (i === 0 ? styles.pinToLeft : (stack2 ? styles.pinToLeft : styles.pinToRight));
+                return (
+                  <span key={m.key} className={styles.hPin + ' ' + m.cls + (stack2 && i === 1 ? ' ' + styles.hPinRow2 : '')} style={{ left: ageX(m.age) }}>
+                    <em className={side}>{m.text} <b>{one(m.age)}세</b></em>
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })()}
       </div>
       <p className={styles.note}>
         가장 많이 떠난 나이 {peak.a === 100 ? '100세 이상' : `${peak.a}대`} · 20세 전에 떠난 인생 <b className={kids / Math.max(1, total) >= 0.15 ? styles.t_warn : ''}>{total ? round1((kids * 100) / total) : 0}%</b>

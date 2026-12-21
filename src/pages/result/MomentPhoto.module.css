@@ -1,6 +1,6 @@
 /* C18 큰 장면 사진 (폴라로이드처럼 흰 테두리 + 아래 글) */
-.back { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px;
-  background: rgba(20, 16, 12, 0.62); backdrop-filter: blur(3px); animation: mpIn 0.18s ease-out; }
+.back { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; padding: 20px; overflow-y: auto;
+  background: rgba(20, 16, 12, 0.62); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); animation: mpIn 0.18s ease-out; }
 @keyframes mpIn { from { opacity: 0; } to { opacity: 1; } }
 
 .photo { position: relative; margin: 0; width: min(760px, 100%); padding: 14px 14px 12px; box-sizing: border-box;
@@ -15,16 +15,16 @@
 
 .cap { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: baseline; padding: 14px 6px 4px; color: #2b2520; }
 .when { display: flex; flex-direction: column; font-size: 18px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-.when small { font-size: 12px; font-weight: 400; color: #8a7f72; margin-top: 2px; }
-.text { font-size: 15px; line-height: 1.6; }
+.when small { font-size: 12px; font-weight: 400; color: #63594f; margin-top: 2px; }
+.text { font-size: 15px; line-height: 1.6; word-break: keep-all; }
 
-.nav { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 6px; font-size: 12px; color: #8a7f72; }
-.nav button { width: 34px; height: 34px; border-radius: 50%; border: 1px solid #ddd3c5; background: #fff; color: #2b2520;
+.nav { display: flex; align-items: center; justify-content: center; gap: 14px; padding-top: 6px; font-size: 12px; color: #63594f; }
+.nav button { display: inline-grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #d5cab8; background: #fff; color: #2b2520;
   font-size: 20px; line-height: 1; cursor: pointer; }
 .nav button:disabled { opacity: 0.35; cursor: default; }
 .nav button:not(:disabled):hover { border-color: #c24d27; color: #c24d27; }
 
-.close { position: absolute; right: -12px; top: -12px; width: 32px; height: 32px; border-radius: 50%; border: none;
+.close { position: absolute; right: -12px; top: -12px; display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(43, 37, 32, 0.14);
   background: #fbf8f2; color: #2b2520; font-size: 20px; line-height: 1; cursor: pointer; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25); }
 
 @media (max-width: 640px) {

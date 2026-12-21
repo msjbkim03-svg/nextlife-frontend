@@ -40,10 +40,10 @@
 .ms-pick-dot { width: 14px; height: 14px; border-radius: 50%; background: var(--primary); box-shadow: var(--glow); flex: none; }
 .ms-pick-hint { margin-left: auto; text-align: right; color: var(--ink-light); line-height: 1.6; }
 
-.ms-acts { display: flex; gap: var(--sp-2); margin-top: var(--sp-3); }
-.ms-cta { flex: 1; font-size: var(--fs-md); }
-.ms-cont { flex-direction: column; align-items: flex-start; gap: 0; font-size: var(--fs-sm); line-height: 1.3; }
-.ms-cont small { font-size: 11px; color: var(--ink-light); font-weight: 400; }
+.ms-acts { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-3); }
+.ms-cta { flex: 1 1 200px; font-size: var(--fs-md); }
+.ms-cont { flex-direction: column; align-items: flex-start; gap: 0; font-size: var(--fs-sm); line-height: 1.3; min-width: 0; max-width: 100%; }
+.ms-cont small { font-size: 11px; color: var(--ink-light); font-weight: 400; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
 
 .ms-legend { display: flex; gap: var(--sp-3); font-size: var(--fs-xs); }
 .ms-legend span { display: flex; align-items: center; gap: 6px; }
@@ -66,12 +66,16 @@
   .ms-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'hero' 'globe' 'c1' 'c2' 'c3'; padding: var(--sp-4) var(--sp-3); }
   .ms-title { font-size: 52px; }
   .ms-acts { flex-direction: column; }
+  /* 세로 배치일 때 flex-basis: 200px 이 높이로 적용되지 않게 초기화 */
+  .ms-cta { flex: 0 0 auto; width: 100%; }
+  .ms-cont { align-items: center; width: 100%; }
 }
 
 /* 아무 시대에나 태어나기 */
 .ms-random {
   width: 100%;
-  height: 46px;
+  min-height: 46px;
+  padding: 8px 14px;
   margin-top: var(--sp-2);
   display: flex;
   align-items: center;
@@ -131,19 +135,19 @@
 
 /* 실제 플레이어 목록 (11/25) */
 .ms-live { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--ink-light); }
-.ms-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: #e8584c; animation: ms-blink 1.6s ease-in-out infinite; }
+.ms-live::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--red); animation: ms-blink 1.6s ease-in-out infinite; }
 @keyframes ms-blink { 50% { opacity: 0.25; } }
 .ms-empty { margin: 6px 0 0; font-size: 12.5px; color: var(--ink-light); }
 
 /* 실시간 목록 꾸밈 (11/26) */
 .ms-c1 .feed li, .ms-c2 .feed li { padding: 12px 0; }
 .feed-sub { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } /* 사망 원인이 길어도 한 줄 */
-.feed-flag { width: 18px; height: 12px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; object-fit: cover; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.feed-flag { width: 18px; height: 12px; margin-right: 7px; border-radius: 2px; vertical-align: -1px; object-fit: cover; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent); }
 /* 방금 시작된 인생: 수저 그림 + 지금 상태 */
 .ms-born-side { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; white-space: nowrap; }
 .ms-born-side .spoon { font-size: 12.5px; color: var(--ink-sub); }
 .ms-now { padding: 1px 8px; border-radius: 999px; font-size: 11px; line-height: 1.6; }
-.ms-now.alive { background: var(--green-line); color: var(--ink); }
+.ms-now.alive { background: color-mix(in srgb, var(--green) 22%, var(--panel-2)); color: var(--ink); }
 .ms-now.died { background: var(--panel-2); color: var(--ink-light); }
 .ms-now.quit { background: var(--panel-2); color: var(--ink-light); }
 /* 방금 끝난 인생: 수명을 크게 + 생몰년 */

@@ -3,37 +3,49 @@
 //   ← → 로 앞뒤 장면, Esc · 바깥 누르면 닫힘
 //   예: <MomentPhoto list={moments} segs={filmSegs} at={2} birthYear={1959} onMove={setAt} onClose={...} />
 //   segs: buildFilm(...).seg 중 kind === 'moment' (없으면 그림 자리에 '불러오는 중')
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import FilmScene from '../../engine/film/FilmScene';
 import styles from './MomentPhoto.module.css';
 
 const LOOP = 6000; // 장면 움직임을 6초마다 처음부터
 
-function MomentPhoto({ list, segs, at, birthYear, label, onMove, onClose }) {
+function MomentPhoto({ list = [], segs, at, birthYear, label, onMove, onClose }) {
   const [t, setT] = useState(0);
+  const closeRef = useRef(null);
   const m = list[at];
   // 장면 그림: 같은 순서의 필름 장면, 순서가 어긋나면 같은 나이 장면
   const seg = segs ? (segs[at]?.f?.a === m?.a ? segs[at] : segs.find((s) => s.f?.a === m?.a)) : null;
 
-  // 장면 움직임 (사진이 살짝 살아 있게)
+  // 장면 움직임 (열려 있고 장면 데이터가 있을 때만 rAF 구동)
   useEffect(() => {
+    if (!m || !seg) return undefined;
     let id = 0;
     const t0 = performance.now();
     const tick = (now) => { setT((now - t0) % LOOP); id = requestAnimationFrame(tick); };
     id = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(id);
-  }, [at]);
+  }, [at, m, seg]);
+
+  // 열릴 때 모달로 포커스 이동, 닫힐 때 원래 포커스 복원
+  const isOpen = !!m;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const prev = document.activeElement;
+    closeRef.current?.focus();
+    return () => { if (prev && typeof prev.focus === 'function') prev.focus(); };
+  }, [isOpen]);
 
   useEffect(() => {
+    if (!m) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-      if (e.key === 'ArrowLeft' && at > 0) onMove(at - 1);
-      if (e.key === 'ArrowRight' && at < list.length - 1) onMove(at + 1);
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); }
+      if (e.key === 'ArrowLeft' && at > 0) { e.preventDefault(); onMove(at - 1); }
+      if (e.key === 'ArrowRight' && at < list.length - 1) { e.preventDefault(); onMove(at + 1); }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [at, list.length, onMove, onClose]);
+  }, [m, at, list.length, onMove, onClose]);
 
   if (!m) return null;
 
@@ -53,7 +65,7 @@ function MomentPhoto({ list, segs, at, birthYear, label, onMove, onClose }) {
           <span>{at + 1} / {list.length}</span>
           <button type="button" disabled={at === list.length - 1} onClick={() => onMove(at + 1)} aria-label="다음 장면">›</button>
         </div>
-        <button type="button" className={styles.close} onClick={onClose} aria-label="닫기">×</button>
+        <button ref={closeRef} type="button" className={styles.close} onClick={onClose} aria-label="닫기">×</button>
       </figure>
     </div>,
     document.body,

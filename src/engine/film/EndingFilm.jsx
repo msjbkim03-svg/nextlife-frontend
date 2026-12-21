@@ -137,19 +137,22 @@ function hash(n) {
   };
 }
 
+const TAU = Math.PI * 2;
 function MapCanvas({ b, K, home }) {
   const ref = useRef(null);
   useEffect(() => {
     const cv = ref.current;
     if (!cv) return;
     const g = cv.getContext('2d');
+    if (!g) return;
     const W = FILM_W;
     const H = FILM_H;
+    const safeK = Math.max(1, K || 1);
     g.fillStyle = '#000';
     g.fillRect(0, 0, W, H);
-    const out = 1 - fa(b, K - 650, K);
-    const turn = easeS(fa(b, 0, K * 0.72));
-    const zoom = Math.pow(2.6, easeS(fa(b, 2700, K - 300)));
+    const out = 1 - fa(b, safeK - 650, safeK);
+    const turn = easeS(fa(b, 0, safeK * 0.72));
+    const zoom = Math.pow(2.6, easeS(fa(b, 2700, Math.max(2701, safeK - 300))));
     const R = H * 0.36 * zoom;
     const lon0 = (home.lng - 75 + 75 * turn) * RAD;
     const lat0 = (8 + (home.lat - 8) * turn) * RAD;
@@ -170,10 +173,10 @@ function MapCanvas({ b, K, home }) {
     sea.addColorStop(0, '#16243c');
     sea.addColorStop(1, '#070c18');
     g.fillStyle = sea;
-    g.beginPath(); g.arc(cx, cy, R, 0, 7); g.fill();
+    g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.fill();
     g.strokeStyle = 'rgba(140, 180, 255, 0.28)';
     g.lineWidth = Math.max(2, R * 0.012);
-    g.beginPath(); g.arc(cx, cy, R + g.lineWidth / 2, 0, 7); g.stroke();
+    g.beginPath(); g.arc(cx, cy, R + g.lineWidth / 2, 0, TAU); g.stroke();
     // 땅 점
     const dot = Math.max(1.2, R * 0.0105);
     for (const [lng, lat, asia] of LAND) {
@@ -181,7 +184,7 @@ function MapCanvas({ b, K, home }) {
       if (z <= 0.02 || x < -dot || x > W + dot || y < -dot || y > H + dot) continue;
       g.globalAlpha = fade * (0.35 + 0.65 * z);
       g.fillStyle = asia ? '#6f86a6' : '#3a4a60';
-      g.beginPath(); g.arc(x, y, dot * (0.6 + 0.4 * z), 0, 7); g.fill();
+      g.beginPath(); g.arc(x, y, dot * (0.6 + 0.4 * z), 0, TAU); g.fill();
     }
     // 아기가 태어나는 반짝임 (70ms 마다 4곳, 앞면만)
     for (let f = Math.floor((b - 700) / 70); f <= b / 70; f++) {
@@ -196,9 +199,9 @@ function MapCanvas({ b, K, home }) {
         const v = Math.sin((Math.PI * age) / 700) * z;
         g.globalAlpha = out * v * 0.3;
         g.fillStyle = '#ffcf7a';
-        g.beginPath(); g.arc(x, y, dot * 2.6, 0, 7); g.fill();
+        g.beginPath(); g.arc(x, y, dot * 2.6, 0, TAU); g.fill();
         g.globalAlpha = out * v;
-        g.beginPath(); g.arc(x, y, dot, 0, 7); g.fill();
+        g.beginPath(); g.arc(x, y, dot, 0, TAU); g.fill();
       }
     }
     // 태어난 곳
@@ -211,12 +214,12 @@ function MapCanvas({ b, K, home }) {
         g.fillStyle = '#fff1c8';
         g.shadowColor = '#ffd27a';
         g.shadowBlur = 18;
-        g.beginPath(); g.arc(x, y, dot * 1.5, 0, 7); g.fill();
+        g.beginPath(); g.arc(x, y, dot * 1.5, 0, TAU); g.fill();
         g.shadowBlur = 0;
         g.globalAlpha = a * (1 - m) * 0.8;
         g.strokeStyle = '#ffe2a6';
         g.lineWidth = 2;
-        g.beginPath(); g.arc(x, y, dot * (1.5 + m * 6) + 6, 0, 7); g.stroke();
+        g.beginPath(); g.arc(x, y, dot * (1.5 + m * 6) + 6, 0, TAU); g.stroke();
       }
     }
     g.globalAlpha = 1;
@@ -248,8 +251,13 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
   // 필름 재료 + 입은 옷 (C21, /api/engine/film 에 wear 가 함께 옴)
   useEffect(() => {
     if (filmData) return;
-    const isLogin = !!localStorage.getItem('token');
-    const guestToken = guestParam || (isLogin ? null : localStorage.getItem('guestToken'));
+    let isLogin = false;
+    let storedGuest = null;
+    try {
+      isLogin = !!localStorage.getItem('token');
+      storedGuest = localStorage.getItem('guestToken');
+    } catch { /* 스토리지 차단 환경 무시 */ }
+    const guestToken = guestParam || (isLogin ? null : storedGuest);
     client.get('/api/engine/film', { params: { lifeId, guestToken } })
       .then((f) => setData(f.data))
       .catch((err) => {
@@ -423,7 +431,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
   if (u < 0) u = segs.length - 1;
   const m = segs[u];
   const b = t - m.t0;
-  const K = m.t1 - m.t0;
+  const K = Math.max(1, m.t1 - m.t0);
   const p = b / K;
   const P = (ms) => fa(b, ms, ms + 700);       // ms 부터 0.7초 동안 나타남
   const y = 1 - fa(b, K - 700, K);              // 끝 0.7초 사라짐
@@ -442,7 +450,7 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
     const v = fa(b, 0, 900);
     if (v >= 1) return 1;
     const pa = prev.kind === 'title' ? 0 : prev.f.a;
-    const pp = 1 + b / (prev.t1 - prev.t0);
+    const pp = 1 + b / Math.max(1, prev.t1 - prev.t0);
     shots.push(
       <Shot key={u - 1} idx={u - 1} seg={prev} op={into ?? 1} tt={(prev.t1 - prev.t0 + b) * (prev.kind === 'moment' ? SPEED : 1)}
         cam={prev.kind === 'title' ? camOf('rise', 1) : camOf(prev.cam, pp, prev.dir)}
@@ -621,13 +629,13 @@ function EndingFilm({ lifeId, result, onClose, guestToken: guestParam = null, ac
         <div className="ef-bar">
           <button type="button" className="ef-ic" onClick={() => (ended ? replay() : setPlaying((v) => !v))}
             aria-label={playing ? '멈춤' : '재생'}>{playing ? '❚❚' : '▶'}</button>
-          <div className="ef-track" role="slider" aria-label="필름 위치" aria-valuemin={0} aria-valuemax={Math.round(film.dur / 1000)}
-            aria-valuenow={Math.round(t / 1000)} tabIndex={0}
+          <div className="ef-track" role="slider" aria-label="필름 위치" aria-valuemin={0} aria-valuemax={Math.round((film.dur * PACE) / 1000)}
+            aria-valuenow={Math.round((t * PACE) / 1000)} tabIndex={0}
             onClick={(e) => {
               const r = e.currentTarget.getBoundingClientRect();
-              seek(((e.clientX - r.left) / r.width) * film.dur);
+              if (r.width > 0) seek(((e.clientX - r.left) / r.width) * film.dur);
             }}>
-            <i style={{ width: `${(t / film.dur) * 100}%` }} />
+            <i style={{ width: `${(t / Math.max(1, film.dur)) * 100}%` }} />
           </div>
           <span className="ef-time">{fmt(t * PACE)} / {fmt(film.dur * PACE)}</span>
           <button type="button" className={'ef-ic' + (muted ? ' off' : '')} onClick={() => setMuted((v) => !v)}

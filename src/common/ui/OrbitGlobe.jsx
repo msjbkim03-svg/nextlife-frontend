@@ -446,6 +446,7 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
         el.style.zIndex = p.front ? 3 : 1;
         el.classList.toggle('back', !p.front);
         el.classList.toggle('on', i === onIdx);
+        el.classList.toggle('far', Math.abs(i - onIdx) >= 3);
         el.setAttribute('aria-pressed', i === onIdx ? 'true' : 'false');
       }
     };
@@ -518,17 +519,19 @@ function OrbitGlobe({ value = 1980, onChange, births = SAMPLE_BIRTHS, deaths = S
   };
 
   return (
-    <div ref={boxRef} className="orbit" role="group" tabIndex={0}
-      aria-label="태어날 시대 고르기. 좌우 방향키로도 바꿀 수 있어요"
-      onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
-      <canvas ref={canvasRef} className="orbit-canvas" role="img"
-        aria-label="아시아가 보이는 지구본. 금색 별은 방금 태어난 곳, 빈 원은 떠난 사람" />
-      {decades.map((d, i) => (
-        <button key={d} ref={(el) => { markRefs.current[i] = el; }} type="button" className="orbit-mark"
-          aria-label={d + '년대'} tabIndex={-1} onClick={() => pick(i)}>
-          <i /><b><span className="short">{String(d).slice(2)}</span><span className="long">{d}년대</span></b>
-        </button>
-      ))}
+    <div className="orbit-wrap">
+      <div ref={boxRef} className="orbit" role="group" tabIndex={0}
+        aria-label="태어날 시대 고르기. 좌우 방향키로도 바꿀 수 있어요"
+        onPointerDown={onPointerDown} onKeyDown={onKeyDown}>
+        <canvas ref={canvasRef} className="orbit-canvas" role="img"
+          aria-label="아시아가 보이는 지구본. 금색 별은 방금 태어난 곳, 빈 원은 떠난 사람" />
+        {decades.map((d, i) => (
+          <button key={d} ref={(el) => { markRefs.current[i] = el; }} type="button" className="orbit-mark"
+            aria-label={d + '년대'} tabIndex={-1} onClick={() => pick(i)}>
+            <i /><b><span className="short">{String(d).slice(2)}</span><span className="long">{d}년대</span></b>
+          </button>
+        ))}
+      </div>
       {hint && <p className="orbit-hint">지구본을 좌우로 끌거나, 궤도 위 점이나 지구본 양쪽을 눌러 시대를 고르세요</p>}
     </div>
   );

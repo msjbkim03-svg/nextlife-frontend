@@ -34,7 +34,8 @@ const HATS = [0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5];
 function makeSynth() {
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return null;
-  const ctx = new AC();
+  let ctx;
+  try { ctx = new AC(); } catch { return null; }
   const master = ctx.createGain();
   master.gain.value = 0;
   const lp = ctx.createBiquadFilter(); // 기타 줄 소리가 날카롭지 않게 높은 소리를 살짝 깎음
@@ -113,6 +114,11 @@ function makeSynth() {
   let timer = null;
   let last = SCALE[2];
   const schedule = () => {
+    // 백그라운드 탭·절전 복귀 시 밀린 박을 한꺼번에 예약하며 오디오가 폭주하는 것 방지
+    if (next < ctx.currentTime - 0.5) {
+      beat = Math.ceil(beat / 4) * 4;
+      next = ctx.currentTime + 0.1;
+    }
     while (next < ctx.currentTime + 0.7) {
       const bar = Math.floor(beat / 4);
       const inBar = beat % 4;
@@ -172,7 +178,10 @@ export default function useBgm(src = '/audio/bgm-play.mp3') {
   const synthRef = useRef(null);
   const audioRef = useRef(null);
   const [on, setOn] = useState(() => read('bgm', '0') === '1');
-  const [volume, setVolumeState] = useState(() => Number(read('bgmVol', '0.4')) || 0.4);
+  const [volume, setVolumeState] = useState(() => {
+    const n = Number(read('bgmVol', '0.4'));
+    return Number.isFinite(n) ? Math.max(0, Math.min(1, n)) : 0.4;
+  });
   const [hasFile, setHasFile] = useState(false);
 
   // 파일이 있으면 파일, 없으면 만들어 내는 음악
@@ -180,12 +189,17 @@ export default function useBgm(src = '/audio/bgm-play.mp3') {
     const a = new Audio();
     a.loop = true;
     a.preload = 'metadata';
-    a.addEventListener('loadedmetadata', () => setHasFile(true));
-    a.addEventListener('error', () => setHasFile(false));
+    const onMeta = () => setHasFile(true);
+    const onErr = () => setHasFile(false);
+    a.addEventListener('loadedmetadata', onMeta);
+    a.addEventListener('error', onErr);
     a.src = src;
     audioRef.current = a;
     return () => {
+      a.removeEventListener('loadedmetadata', onMeta);
+      a.removeEventListener('error', onErr);
       a.pause();
+      a.src = '';
       audioRef.current = null;
       if (synthRef.current) { synthRef.current.close(); synthRef.current = null; }
     };
@@ -194,7 +208,10 @@ export default function useBgm(src = '/audio/bgm-play.mp3') {
   useEffect(() => {
     const a = audioRef.current;
     if (hasFile) {
-      if (synthRef.current) synthRef.current.stop();
+      if (synthRef.current) {
+        synthRef.current.setVolume(0, 0.1);
+        synthRef.current.stop();
+      }
       if (!a) return;
       a.volume = volume;
       if (on) a.play().catch(() => {}); else a.pause();

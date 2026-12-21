@@ -2,40 +2,55 @@
 // 바로가기의 '퀘스트'는 뺌 (11/30: 시대 없이 들어가면 메인으로 튕김, 새로 태어나기가 퀘스트로 바로 감)
 // App.jsx 에서 모든 화면 맨 아래에 붙임. 게임에 집중하는 화면(출생 추첨 · 인생 진행 · 엔딩 크레딧 · 작업용 화면)에서는 숨김
 // 색은 테마 변수(--glass · --ink …)라 라이트/다크 둘 다 맞음
+import { useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import client from '../../api/api';
 import StarIcon from './StarIcon';
 import { DECADES } from './decades';
 import './ui.css';
 
+const readStorage = (k) => {
+  try { return localStorage.getItem(k); } catch { return null; }
+};
+
 // 푸터를 숨길 화면: 출생 · 진행 · 마을 테스트 · 엔딩 크레딧(/result/번호, ?detail=1 이 없을 때)
 function hidden(path, search) {
   if (path === '/birth' || path === '/play' || path === '/village-test') return true;
-  if (/^\/result\/[^/]+$/.test(path) && !new URLSearchParams(search).has('detail')) return true;
+  if (/^\/result\/[^/]+$/.test(path) && new URLSearchParams(search).get('detail') !== '1') return true;
   return false;
 }
 
 function Footer() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const busyRef = useRef(false);
   if (hidden(pathname, search)) return null;
-  const isLogin = !!localStorage.getItem('token');
+  const isLogin = !!readStorage('token');
 
   // 새로 태어나기 (11/30 동현님): 메인을 거치지 않고 무작위 시대로 바로 퀘스트 설정(/quest)
   //   퀘스트 화면은 시대(decade)가 없으면 메인으로 돌려보내서 같이 넘김, 비회원은 퀘스트 화면이 알아서 출생(/birth)으로 보냄
   //   진행 중인 인생이 있으면 먼저 확인 (새로 태어나면 그 인생은 포기됨 - 메인 [태어나기]와 같음)
   const goBirth = async () => {
-    const decade = DECADES[Math.floor(Math.random() * DECADES.length)];
-    const guestToken = localStorage.getItem('guestToken');
-    if (isLogin || guestToken) {
-      try {
-        await client.get('/api/engine/current', { params: { guestToken } }); // 200 = 진행 중인 인생 있음
-        if (!window.confirm('진행 중인 인생이 있어요. 새로 태어나면 그 인생은 끝나요. 새로 태어날까요?')) return;
-      } catch {
-        // 404 = 진행 중인 인생 없음 → 바로 진행
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      const decade = DECADES[Math.floor(Math.random() * DECADES.length)];
+      const guestToken = readStorage('guestToken');
+      if (isLogin || guestToken) {
+        try {
+          await client.get('/api/engine/current', { params: { guestToken } }); // 200 = 진행 중인 인생 있음
+          if (!window.confirm('진행 중인 인생이 있어요. 새로 태어나면 그 인생은 끝나요. 새로 태어날까요?')) return;
+        } catch {
+          // 404 = 진행 중인 인생 없음 → 바로 진행
+        }
       }
+      navigate('/quest', { state: { decade } });
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
     }
-    navigate('/quest', { state: { decade } });
   };
 
   return (
@@ -44,7 +59,7 @@ function Footer() {
         {/* 머리띠: 로고 + 새로 태어나기 */}
         <div className="site-foot-band">
           <Link to="/" className="site-foot-logo"><StarIcon size={18} />환승인생</Link>
-          <button type="button" className="site-foot-start" onClick={goBirth}>새로 태어나기</button>
+          <button type="button" className="site-foot-start" disabled={busy} onClick={goBirth}>새로 태어나기</button>
         </div>
         <div className="site-foot-body">
           <div className="site-foot-col">

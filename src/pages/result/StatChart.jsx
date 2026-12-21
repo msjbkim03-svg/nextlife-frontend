@@ -51,21 +51,23 @@ function StatChart({ years }) {
       };
     });
     const ticks = [];
-    for (let a = Math.ceil(a0 / 10) * 10; a <= a1; a += 10) ticks.push(a);
+    const step = a1 - a0 > 60 ? 20 : 10;
+    for (let a = Math.ceil(a0 / step) * step; a <= a1; a += step) ticks.push(a);
+    if (ticks[0] !== a0 && (!ticks.length || ticks[0] - a0 >= step * 0.5)) ticks.unshift(a0);
     return { a0, a1, px, lines, ticks };
   }, [rows]);
 
   if (!info) return <p className="sub">기록이 부족해서 그래프를 그릴 수 없어요.</p>;
 
   const last = rows.length - 1;
-  const at = hover ?? last;
+  const at = hover != null ? Math.min(last, Math.max(0, hover)) : last;
   const cur = rows[at];
   const prev = at > 0 ? rows[at - 1] : null;
 
   // 마우스 x → 가장 가까운 해
   const pick = (clientX) => {
     const box = plotRef.current?.getBoundingClientRect();
-    if (!box) return;
+    if (!box || box.width <= 0) return;
     const age = info.a0 + ((clientX - box.left) / box.width) * (info.a1 - info.a0);
     let best = 0;
     rows.forEach((y, i) => { if (Math.abs(y.age - age) < Math.abs(rows[best].age - age)) best = i; });
@@ -89,7 +91,7 @@ function StatChart({ years }) {
       onPointerLeave={() => setHover(null)}
     >
       <div className={styles.head}>
-        <span className={styles.when}>
+        <span className={styles.when} aria-live="polite">
           {cur.age}세
           <small>{cur.yearNo ? `${cur.yearNo}년` : ''}{hover == null ? ' · 마지막 기록' : ''}</small>
         </span>
@@ -134,7 +136,11 @@ function StatChart({ years }) {
       <div className={styles.row}>
         <div />
         <div className={styles.axis}>
-          {info.ticks.map((a) => <span key={a} style={{ left: info.px(a) + '%' }}>{a}세</span>)}
+          {info.ticks.map((a) => {
+            const left = info.px(a);
+            const transform = left <= 2 ? 'translateX(0)' : left >= 98 ? 'translateX(-100%)' : 'translateX(-50%)';
+            return <span key={a} style={{ left: left + '%', transform }}>{a}세</span>;
+          })}
         </div>
       </div>
 

@@ -43,10 +43,14 @@ function chaptersOf(text) {
   return out.filter((c) => c.paras.length);
 }
 
+const readStorage = (k) => {
+  try { return localStorage.getItem(k); } catch { return null; }
+};
+
 // 장면 작은 사진 (누르면 크게)
 function Thumb({ m, no, seg, onOpen }) {
   return (
-    <button type="button" className={styles.thumb} onClick={onOpen} title={`${m.a}세 · ${m.t}`}>
+    <button type="button" className={styles.thumb} onClick={onOpen} title={`${m.a}세 · ${m.t}`} aria-label={`${m.a}세 장면: ${m.t}`}>
       <span className={styles.thumbImg}>{seg ? <FilmScene v={seg.v} t={1600} /> : null}</span>
       <span className={styles.thumbCap}><b>{no}</b>{m.a}세</span>
     </button>
@@ -54,6 +58,7 @@ function Thumb({ m, no, seg, onOpen }) {
 }
 
 function StoryPanel({ lifeId, guestToken: linkToken, moments = [], segs, onPhoto }) {
+  const [prevId, setPrevId] = useState(lifeId);
   const [story, setStory] = useState(null);
   const [error, setError] = useState('');
   const [tryNo, setTryNo] = useState(0); // 다시 시도 버튼용
@@ -61,9 +66,16 @@ function StoryPanel({ lifeId, guestToken: linkToken, moments = [], segs, onPhoto
   const location = useLocation();
   const scenes = moments.map((m) => `${m.a}:${m.scene || 'village'}`).join(','); // 글자로 바꿔서 넘김 (배열은 그릴 때마다 새로 만들어져서)
 
+  // 다른 인생으로 바뀌면 이전 이야기 잔류 방지
+  if (prevId !== lifeId) {
+    setPrevId(lifeId);
+    setStory(null);
+    setError('');
+  }
+
   useEffect(() => {
-    const isLogin = !!localStorage.getItem('token');
-    const guestToken = linkToken || (isLogin ? null : localStorage.getItem('guestToken'));
+    const isLogin = !!readStorage('token');
+    const guestToken = linkToken || (isLogin ? null : readStorage('guestToken'));
     let alive = true;
     client.get(`/api/story/${lifeId}`, { params: { guestToken, scenes: scenes || undefined }, timeout: 70000 }) // 고쳐 쓰기까지 하면 길게는 1분
       .then((res) => { if (alive) { setStory(res.data); setError(''); } })

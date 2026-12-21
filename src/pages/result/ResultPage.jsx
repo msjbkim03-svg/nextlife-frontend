@@ -290,9 +290,9 @@ function MapTip({ tip, r, moments, money }) {
   if (mi >= 0) pickd.push(moments[mi].t);
   [...ev.filter((e) => e.eventId), ...ev.filter((e) => !e.eventId && e.isAi !== 'Y'), ...ev.filter((e) => e.isAi === 'Y')]
     .forEach((e) => { if (pickd.length < 2 && !pickd.includes(e.logText)) pickd.push(e.logText); });
-  const W = 280;
-  const left = Math.min(tip.x + 14, window.innerWidth - W - 8);
-  const top = tip.y + 170 > window.innerHeight ? tip.y - 160 : tip.y + 16;
+  const W = Math.min(280, window.innerWidth - 16);
+  const left = Math.max(8, Math.min(tip.x + 14, window.innerWidth - W - 8));
+  const top = Math.max(8, tip.y + 170 > window.innerHeight ? tip.y - 160 : tip.y + 16);
   return createPortal(
     <div className={styles.mapTip} role="status" style={{ left, top, width: W }}>
       <b>{tip.age}세 · {year}년</b>{mi >= 0 && <span className={styles.tipNo}>{mi + 1}</span>}
