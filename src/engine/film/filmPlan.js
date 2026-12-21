@@ -565,7 +565,7 @@ function castOf(ctx) {
 
 // 은퇴한 나이: 은퇴 기록이 있으면 그해, 없으면 55세 넘어 수입(연금)이 3년 넘게 그대로인 해 (그 뒤에도 직업 이름이 기록에 남아 있음)
 export function retireAge(events, years) {
-  const e = (events || []).find((x) => /은퇴했|은퇴 생활|일을 마치고 은퇴|정년퇴직|은퇴하기로 했/.test(x.logText || '') && !/않고|않기로/.test(x.logText || ''));
+  const e = (events || []).find((x) => /은퇴했|은퇴 생활|일을 마치고 은퇴|정년퇴직|정년을 맞|은퇴하기로 했/.test(x.logText || '') && !/않고|않기로/.test(x.logText || ''));
   if (e) return e.age;
   const ys = [...(years || [])].sort((x, y) => x.age - y.age);
   for (let i = 0; i + 2 < ys.length; i++) {
@@ -657,6 +657,19 @@ function funeralText(r, ctx) {
 }
 
 // ───────── 필름 만들기 ─────────
+
+// ───────── 삶 화면 일기장 '그림일기' 칸 (12/16 동현님: 그림을 엔딩 크레딧 형식으로) ─────────
+//   진행 중인 인생의 기록 한 줄 → 엔딩 크레딧과 같은 장면 정보 (장면 그림이 안 맞는 줄은 그 나이의 동네 산책)
+//   life: 엔진 life (지금 나이까지 = 떠난 나이 자리), lines: 지금까지 기록 줄 [{ age, text, eventId }]
+export function playSceneCtx(life, lines) {
+  const events = (lines || []).filter((l) => l && l.text).map((l) => ({ age: l.age, logText: l.text, eventId: l.eventId }));
+  return lifeCtx({ deathAge: life.currentAge, birthYear: life.birthYear, lifeId: life.lifeId, years: [], events }, { life });
+}
+export function lineScene(ctx, line, costume) {
+  const r = scoreOf({ logText: line.text || '', eventId: line.eventId, age: line.age });
+  const m = { a: line.age, t: line.text, place: r.place, scene: r.s > 0 ? r.scene : null, arg: r.arg };
+  return { ...sceneAt(ctx, m), costume };
+}
 
 export function buildFilm(r, data) {
   const ctx = lifeCtx(r, data);

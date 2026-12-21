@@ -32,11 +32,16 @@ function StatChart({ years }) {
     const a1 = Math.max(a0 + 1, rows[rows.length - 1].age);
     const px = (age) => ((age - a0) / (a1 - a0)) * 100; // % 위치
     const lines = LINES.map((l) => {
-      let hi = rows[0], lo = rows[0];
-      rows.forEach((y) => {
-        if (clamp(y[l.key]) > clamp(hi[l.key])) hi = y;
-        if (clamp(y[l.key]) < clamp(lo[l.key])) lo = y;
+      // 최고 · 최저: 그해 값으로 고르고, 같은 값이 여러 해면 앞뒤 1년 평균이 더 높은(낮은) 해
+      //   (위 '가장 행복했던 때' 카드와 같은 규칙 → 두 곳 나이가 어긋나지 않게 · 12/18)
+      const v = (i) => clamp(rows[i][l.key]);
+      const sm = (i) => { const w = rows.slice(Math.max(0, i - 1), i + 2); return w.reduce((t, y) => t + clamp(y[l.key]), 0) / w.length; };
+      let hi = 0, lo = 0;
+      rows.forEach((_, i) => {
+        if (v(i) > v(hi) || (v(i) === v(hi) && sm(i) > sm(hi))) hi = i;
+        if (v(i) < v(lo) || (v(i) === v(lo) && sm(i) < sm(lo))) lo = i;
       });
+      hi = rows[hi]; lo = rows[lo];
       const pts = rows.map((y) => `${(px(y.age) / 100) * VW},${VH - clamp(y[l.key])}`);
       return {
         ...l,

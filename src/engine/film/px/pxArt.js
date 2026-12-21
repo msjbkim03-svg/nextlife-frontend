@@ -26,8 +26,20 @@ export function actor(px, t, i, p, x, y, o = {}) {
     });
   };
   if (o.alpha != null && o.alpha < 1) px.alpha(Math.max(0, o.alpha), go); else go();
-  return { headY: yy - f.fy + f.head, x: xx, f };
+  // 손: 화면 좌표 [[왼손 x, y], [오른손 x, y]] (소품을 손 칸에 맞춰 그릴 때)
+  const hands = (f.hands || []).map((h) => (h ? [xx - f.fx + h[0], yy - f.fy + h[1]] : null));
+  return { headY: yy - f.fy + f.head, x: xx, f, hands };
 }
+
+// 손을 소품 위에 다시 찍기 (소품이 손을 덮지 않고 손이 소품을 쥔 것처럼): r = actor 결과, i = 0 왼손 · 1 오른손
+export function grip(px, r, i) {
+  const l = r && r.f && r.f.armPx && r.f.armPx[i];
+  if (!l || !r.hands[i]) return;
+  const ox = r.hands[i][0] - r.f.hands[i][0]; const oy = r.hands[i][1] - r.f.hands[i][1];
+  l.forEach(([x, y, c]) => px.px(x + ox, y + oy, c));
+}
+// 두 손 가운데
+export const handsMid = (r) => [Math.round((r.hands[0][0] + r.hands[1][0]) / 2), Math.round((r.hands[0][1] + r.hands[1][1]) / 2)];
 
 // ───────── 방 ─────────
 // 벽(무늬) · 징두리 판 · 걸레받이 · 마루(판자 이음 · 결 · 윤기) · 창(틀 · 커튼 · 창턱 · 하늘) · 창빛 · 구석 그늘

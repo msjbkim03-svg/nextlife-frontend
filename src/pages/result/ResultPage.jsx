@@ -165,19 +165,19 @@ function Flag({ cc, size = 20 }) {
 }
 
 // 가장 행복했던 때 · 가장 힘들었던 때 (11/25 동현님: 인생 점수 대신)
-//   한 해만 튀는 걸 막으려고 앞뒤 1년과 평균을 내서 고름
+//   그해 행복으로 고르고, 같은 값이 여러 해면 앞뒤 1년 평균이 더 높은(낮은) 해
+//   (아래 능력치 변화의 '최고 · 최저' 와 같은 규칙 → 두 곳 나이가 어긋나지 않게 · 12/18)
 function peaksOf(years) {
-  const ys = years || [];
+  const ys = [...(years || [])].sort((x, y) => x.age - y.age);
   if (!ys.length) return null;
-  const avg = (i) => {
-    const w = ys.slice(Math.max(0, i - 1), i + 2);
-    return w.reduce((x, y) => x + y.happiness, 0) / w.length;
-  };
+  const c = (n) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
+  const v = (i) => c(ys[i].happiness);
+  const sm = (i) => { const w = ys.slice(Math.max(0, i - 1), i + 2); return w.reduce((t, y) => t + c(y.happiness), 0) / w.length; };
   let hi = 0;
   let lo = 0;
-  ys.forEach((y, i) => {
-    if (avg(i) > avg(hi)) hi = i;
-    if (avg(i) < avg(lo)) lo = i;
+  ys.forEach((_, i) => {
+    if (v(i) > v(hi) || (v(i) === v(hi) && sm(i) > sm(hi))) hi = i;
+    if (v(i) < v(lo) || (v(i) === v(lo) && sm(i) < sm(lo))) lo = i;
   });
   return { hi: ys[hi], lo: ys[lo] };
 }
@@ -596,7 +596,7 @@ function ResultView() {
             <b className={styles.numVal}>{r.deathAge}<small>세</small></b>
             {le != null && (
               <span className={styles.numSub}>
-                {cohort ? `${r.birthYear}년생 기대수명` : '그 시대 기대수명'} {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down}>{leDiff >= 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
+                {cohort ? `${r.birthYear}년생 기대수명` : '그 시대 기대수명'} {le}세 · <em className={leDiff >= 0 ? styles.up : styles.down} style={{ whiteSpace: 'nowrap' }}>{leDiff >= 0 ? `${leDiff}년 더` : `${-leDiff}년 덜`}</em>
               </span>
             )}
             {le != null && (
@@ -711,7 +711,7 @@ function ResultView() {
                       <li className={(first ? styles.newAge : '') + (big ? ' ' + styles.bigLine : '')}>
                         <span className={styles.lAge}>{first ? <>{e.age}세<small>{e.yearNo}</small></> : ''}</span>
                         <span className={styles.lText}>
-                          {e.logText}
+                          {String(e.logText).replace(new RegExp(`^(${e.yearNo}년|${e.age}세),\\s*`), '')/* 옆 칸에 이미 나이 · 연도가 있어서 문장 맨 앞 'NNNN년, ' · 'n세, ' 는 뺌 (12/18) */}
                           {e.choiceText && <em className={styles.lChoice}>고른 것: {e.choiceText}</em>}
                         </span>
                         {e.isAi === 'Y' && <span className={styles.lAi} title="AI가 그해 상황을 서술한 줄">AI</span>}
