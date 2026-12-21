@@ -14,3 +14,7 @@ export const EMPTY_EVENT = {
   effectScale: '1', probability: '', effWealthRate: '',
   isChoice: 'N', aiNarrate: 'N', isReviewed: 'Y',
 };
+
+// 정지 끝나는 때 안내 (회원 관리 · 신고 관리 · 정지 창이 같이 씀)
+// '영구' → "영구 정지", '2026-12-28 14:00' → "2026-12-28 14:00까지"
+export const banText = (until) => (until === "영구" ? "영구 정지" : `${until}까지`);

@@ -7,11 +7,14 @@ import Button from "../../common/ui/Button";
 import Badge from "../../common/ui/Badge";
 import Modal from "../../common/ui/Modal";
 import { formatPhone } from "../../utils/phone";
+import SanctionModal from "./SanctionModal";
+import { banText } from "./adminUtil";
 import styles from "./AdminMembers.module.css";
 
 // A01 관리자 회원 관리  주소: /admin/members (관리자만)
 // 검색(아이디·닉네임·이메일 + 상태) → 목록 10명씩 → 강제 탈퇴(확인 창)
-const STATUS_NAME = { ACTIVE: "활동 중", WITHDRAWN: "탈퇴" };
+// 상태: 접속 중이면 초록 "온라인", 아니면 "오프라인", 탈퇴는 빨강 (15초마다 새로 불러옴)
+// 정지: 채팅 정지 · 활동 정지 (1·3·7·30일·영구), [정지] 버튼 → 정지 창(SanctionModal)에서 걸기 · 풀기
 
 function AdminMembers() {
   const navi = useNavigate();
@@ -28,31 +31,43 @@ function AdminMembers() {
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);      // 숫자를 바꾸면 목록을 다시 불러옴
   const [busy, setBusy] = useState(false);      // 탈퇴 요청 보내는 중 (연타 막기)
+  const [banTarget, setBanTarget] = useState(null); // 정지 창에 띄울 회원 (null 이면 창 닫힘)
 
   // 1. 검색 조건·페이지가 바뀌거나 탈퇴 처리 뒤에 목록 다시 불러오기
+  // (12/21) 페이지를 빨리 넘기거나 15초 새로 고침과 겹쳐도 늦게 온 예전 응답은 버림
   useEffect(() => {
+    let alive = true;
     client.get("/api/admin/members", { params: { ...search, page } })
       .then((resp) => {
+        if (!alive) return;
         setData(resp.data);
         setError("");
       })
       .catch((err) => {
+        if (!alive) return;
         if (err.response?.status === 401) {
           navi("/login", { state: { message: "로그인이 필요해요." } });
           return;
         }
         setError(err.response?.status === 403 ? "관리자만 볼 수 있어요." : "회원 목록을 불러오지 못했어요.");
       });
+    return () => { alive = false; };
   }, [search, page, reload, navi]);
 
-  // 2. 검색 버튼 (또는 Enter) → 1페이지부터
+  // 2. 15초마다 목록을 다시 불러와서 온라인·오프라인을 새로 고침
+  useEffect(() => {
+    const timer = setInterval(() => setReload((n) => n + 1), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 3. 검색 버튼 (또는 Enter) → 1페이지부터
   const handleSearch = (e) => {
     if (e?.preventDefault) e.preventDefault();
     setSearch({ keyword: keyword.trim(), status });
     setPage(1);
   };
 
-  // 3. 확인 창의 [탈퇴시키기]
+  // 4. 확인 창의 [탈퇴시키기]
   const withdraw = async () => {
     if (busy) return;
     setBusy(true);
@@ -98,7 +113,7 @@ function AdminMembers() {
           />
           <select className={styles.select} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">전체</option>
-            <option value="ACTIVE">활동 중</option>
+            <option value="ACTIVE">가입 회원</option>
             <option value="WITHDRAWN">탈퇴</option>
           </select>
           <Button type="primary" onClick={handleSearch}>검색</Button>
@@ -115,7 +130,7 @@ function AdminMembers() {
             <thead>
               <tr>
                 <th>번호</th><th>아이디</th><th>닉네임</th><th>이메일</th><th>전화번호</th>
-                <th>권한</th><th>포인트</th><th>인생</th><th>상태</th><th>가입일</th><th></th>
+                <th>권한</th><th>포인트</th><th>인생</th><th>상태</th><th>정지</th><th>가입일</th><th></th>
               </tr>
             </thead>
             <tbody>
@@ -129,14 +144,31 @@ function AdminMembers() {
                   <td>{m.memberRole === "ADMIN" ? <Badge color="gold">관리자</Badge> : "회원"}</td>
                   <td>{m.point}P</td>
                   <td>{m.lifeCount}번</td>
-                  <td><Badge color={m.status === "ACTIVE" ? "green" : "red"}>{STATUS_NAME[m.status]}</Badge></td>
+                  <td>
+                    {m.status === "WITHDRAWN" ? (
+                      <Badge color="red">탈퇴</Badge>
+                    ) : m.online ? (
+                      <Badge color="green"><span className={styles.dot} />온라인</Badge>
+                    ) : (
+                      <Badge><span className={`${styles.dot} ${styles.off}`} />오프라인</Badge>
+                    )}
+                  </td>
+                  <td>
+                    {/* 지금 걸려 있는 정지 (마우스를 올리면 끝나는 때) */}
+                    {!m.chatBan && !m.playBan && "-"}
+                    {m.chatBan && <span title={banText(m.chatBan)}><Badge color="yellow">채팅 {m.chatBan === "영구" ? "영구" : "정지"}</Badge></span>}
+                    {m.playBan && <span title={banText(m.playBan)}><Badge color="red">활동 {m.playBan === "영구" ? "영구" : "정지"}</Badge></span>}
+                  </td>
                   <td>{m.joinDate}</td>
                   <td>
-                    {/* 활동 중인 일반 회원만 탈퇴 버튼 (관리자·이미 탈퇴한 회원은 없음, 서버에서도 한 번 더 막음) */}
+                    {/* 활동 중인 일반 회원만 정지·탈퇴 버튼 (관리자·이미 탈퇴한 회원은 없음, 서버에서도 한 번 더 막음) */}
                     {m.status === "ACTIVE" && m.memberRole !== "ADMIN" && (
-                      <Button size="sm" type="danger" onClick={() => { setMessage(""); setTarget(m); }}>
-                        강제 탈퇴
-                      </Button>
+                      <div className={styles.rowActions}>
+                        <Button size="sm" onClick={() => { setMessage(""); setBanTarget(m); }}>정지</Button>
+                        <Button size="sm" type="danger" onClick={() => { setMessage(""); setTarget(m); }}>
+                          강제 탈퇴
+                        </Button>
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -156,6 +188,16 @@ function AdminMembers() {
           </div>
         )}
       </Panel>
+
+      {/* 정지 창 (채팅 정지 · 활동 정지 걸기 · 풀기) */}
+      {banTarget && (
+        <SanctionModal
+          key={banTarget.memberId}
+          member={banTarget}
+          onClose={() => setBanTarget(null)}
+          onDone={(msg) => { setBanTarget(null); setMessage(msg); setReload((n) => n + 1); }}
+        />
+      )}
 
       {/* 강제 탈퇴 확인 창 */}
       <Modal open={target !== null} title="강제 탈퇴" onClose={() => setTarget(null)}>

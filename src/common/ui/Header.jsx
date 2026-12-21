@@ -141,7 +141,7 @@ function Header() {
         <Link to="/" className="header-logo"><StarIcon size={16} />환승인생</Link>
         <nav className="header-nav" aria-label="주요 메뉴">
           <NavLink to="/" end className={navClass}>시작하기</NavLink>
-          <NavLink to="/memorial" className={navClass}>추모관</NavLink>
+          <NavLink to="/memorial" className={navClass}>전시회</NavLink>
           <NavLink to="/life/lives" className={onLives ? 'on' : ''}>내 인생들</NavLink>
           {token && isAdmin && <NavLink to="/admin" className={navClass}>관리자</NavLink>}
         </nav>

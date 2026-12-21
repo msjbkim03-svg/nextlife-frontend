@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import { Client } from "@stomp/stompjs";
 
 // 인생 전시회 꽃 알림 실시간 듣기 (웹소켓, 채팅과 같은 서버 주소 /ws)
-//   듣기 /topic/memorial/{인생 번호} → { lifeId, tributeCount, action: "give" | "take", giver }
+//   듣기 /topic/memorial/{인생 번호} → { lifeId, tributeCount, action: "give", giver }
 //     giver = 꽃 준 사람이 지금 하고 있는 인생의 캐릭터 모습 { gender, age, hair, top, hat } (없으면 null)
-//   누가(나든 다른 사람이든) 꽃을 남기거나 회수하면 서버가 바로 보내 줌
+//   누가(나든 다른 사람이든) 꽃을 남기면 서버가 바로 보내 줌
 //   → room.tributeCount 만 새 숫자로 바꿈 → 꽃밭(MemorialGarden)이 숫자 차이를 보고 방문객 애니메이션을 보여 줌
 // 컴퓨터 생각 순서
 //   1. 전시 화면이 열리면 웹소켓 연결 (끊기면 3초 뒤 다시 연결)
@@ -14,7 +14,9 @@ import { Client } from "@stomp/stompjs";
 //      → 꽃 수만 바꿈 (내 꽃 여부 myCandle 은 그대로)
 //   4. 화면을 떠나거나 다른 전시로 가면 연결 끊기
 // 예: useMemorialLive(lifeId, setRoom, setGivers);
-const WS_URL = import.meta.env.VITE_WS_URL || `wss://dev1.nextlife.now/ws`;
+// 웹소켓 주소: VITE_WS_URL 이 있으면 그것, 없으면 API 주소(VITE_API_URL)의 http → ws + /ws (PlayPage 와 같은 방식)
+// → 로컬에서 VITE_API_URL=http://localhost:8080 만 적어도 채팅이 배포 서버가 아니라 로컬 서버로 감
+const WS_URL = import.meta.env.VITE_WS_URL || (import.meta.env.VITE_API_URL || "https://dev1.nextlife.now").replace(/^http/, "ws") + "/ws";
 
 function useMemorialLive(lifeId, setRoom, setGivers) {
   useEffect(() => {

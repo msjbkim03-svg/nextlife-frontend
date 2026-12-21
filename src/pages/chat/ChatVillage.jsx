@@ -10,7 +10,7 @@ function ChatVillage(props) {
   return (
     <>
       <Village {...props} myMessage={chat.myMessage} others={chat.others} onMove={chat.move} />
-      <ChatBox chat={chat} />
+      <ChatBox chat={chat} countryCode={props.countryCode} />
     </>
   );
 }

@@ -43,7 +43,7 @@ function LoginPage() {
   const [captchaToken, setCaptchaToken] = useState(""); // 체크하면 구글이 준 토큰, 안 했거나 풀리면 ''
   const captchaWidgetIdRef = useRef(null);
   // 회원 인생과 비회원 인생 중 무엇을 이어갈지 묻는 중이면 로그인 응답을 여기 잠깐 맡겨 둠
-  // (고르기 전에 팝업을 닫으면 로그인하지 않은 것으로 → 하던 비회원 인생이 그대로 이어짐)
+  // (고르기 전에 팝업을 닫으면 '그냥 로그인만 하기'와 같게 처리 → 아래 언마운트 정리 참고)
   const [pending, setPending] = useState(null);
 
   // ===== 구글 소셜 로그인 + 신규 구글 회원 추가 정보 입력 상태 =====
@@ -56,6 +56,9 @@ function LoginPage() {
   const [gPhone, setGPhone] = useState("");
   const [gAgreed, setGAgreed] = useState(false);
   const [gShowTerms, setGShowTerms] = useState(false);
+  // 지금 입력칸의 닉네임 (중복 확인 응답이 늦게 왔을 때 그사이 고쳤으면 버리려고, 12/21)
+  const gNickNowRef = useRef("");
+  useEffect(() => { gNickNowRef.current = gNickname; }, [gNickname]);
 
   // 이미 로그인한 상태로 들어오면 메인으로
   useEffect(() => {
@@ -79,8 +82,13 @@ function LoginPage() {
   useEffect(() => {
     pendingRef.current = pending;
   }, [pending]);
+  //   (12/21) 플레이 화면(/play) 위에서 닫았으면 '그냥 로그인만 하기'처럼 플레이 화면을 새로 불러옴
+  //   → 예전: 로그인만 저장되고 플레이 화면은 비회원 인생을 그대로 들고 있어서 다음 요청이 403
   useEffect(() => () => {
-    if (pendingRef.current && !savedRef.current) saveLogin(pendingRef.current);
+    if (pendingRef.current && !savedRef.current) {
+      saveLogin(pendingRef.current);
+      if (window.location.pathname.startsWith("/play")) window.location.reload();
+    }
   }, []);
 
   // 로그인 끝 → 팝업·가입 전 화면(플레이·추모관 등)이 있으면 그곳으로, 비회원 인생을 전환했으면 플레이 화면으로, 아니면 메인
@@ -249,6 +257,7 @@ function LoginPage() {
     }
     try {
       const resp = await client.get(`/api/members/checkNickname?nickname=${encodeURIComponent(nick)}`);
+      if (gNickNowRef.current.trim() !== nick) return; // 기다리는 사이 닉네임을 고침 → 이 결과는 버림
       if (resp.data.available) {
         setGNickChecked(true);
         setGNickMsg("사용할 수 있어요.");
@@ -490,7 +499,10 @@ function LoginPage() {
                 <div className={styles.agreeText}>
                   <p><b>수집 항목</b> Google 이메일, 닉네임, 전화번호</p>
                   <p><b>이용 목적</b> 회원 식별, 로그인, 서비스 이용 안내</p>
-                  <p><b>보유 기간</b> 회원 탈퇴 시까지</p>
+                  <p><b>보유 기간</b> 회원 탈퇴 시까지. 탈퇴하면 전화번호는 바로 지우고 이메일은 알아볼 수 없게 바꿔요. 아이디·닉네임과 게임·전시회 기록은 남아요.</p>
+                  <p className={styles.agreeNote}>
+                    <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침 전체 보기</a>
+                  </p>
                 </div>
               )}
             </div>

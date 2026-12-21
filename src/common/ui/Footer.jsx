@@ -69,7 +69,7 @@ function Footer() {
           <nav className="site-foot-col" aria-label="바로가기">
             <b>바로가기</b>
             <div className="site-foot-links">
-              <Link to="/memorial">추모관</Link>
+              <Link to="/memorial">전시회</Link>
               {isLogin ? <Link to="/life/lives">전생 기록</Link> : <Link to="/login">로그인</Link>}
               {!isLogin && <Link to="/join">회원가입</Link>}
               {isLogin && <Link to="/my">마이페이지</Link>}

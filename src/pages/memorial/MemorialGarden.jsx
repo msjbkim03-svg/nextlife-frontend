@@ -10,7 +10,7 @@ import s from "./MemorialRoom.module.css";
 //                      (꽃 준 사람이 지금 하고 있는 인생이 있으면 그 캐릭터 + 탈것, 없으면 기본 캐릭터)
 //                    → 건네줌 → 서로 한마디씩 ("편히 쉬세요 ♥" / "고마워요 ♥") → 왔던 길로 돌아감
 //                    → 주인공이 든 꽃다발은 몇 초 뒤 스르르 사라짐
-//   누가 꽃을 회수하면 → 애니메이션 없이 숫자만 맞춤
+//   꽃 수가 줄어들면(관리자 삭제 등) → 애니메이션 없이 숫자만 맞춤
 // 컴퓨터 생각 순서
 //   1. count(서버 숫자)와 done(이미 보여 준 수)을 비교
 //   2. count가 더 크면 give(주기) 한 번 → 다시 1로 (같아질 때까지 하나씩) / 더 작으면 바로 맞춤
@@ -380,7 +380,7 @@ function MemorialGarden({ count, seed, gender, age, costume, givers, art }) {
         while (aliveRef.current && doneRef.current !== targetRef.current) {
           const diff = targetRef.current - doneRef.current;
           const calm = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-          // 회수(숫자 줄어듦) · 한꺼번에 많이 바뀜 · 움직임 줄이기 설정 → 애니메이션 없이 바로 맞춤
+          // 숫자 줄어듦 · 한꺼번에 많이 바뀜 · 움직임 줄이기 설정 → 애니메이션 없이 바로 맞춤
           if (diff < 0 || calm || diff > BIG_JUMP) {
             doneRef.current = targetRef.current;
             break;
@@ -405,7 +405,7 @@ function MemorialGarden({ count, seed, gender, age, costume, givers, art }) {
       {/* 주인공 (왼쪽에 가만히) */}
       <Walker who={hero} look={heroLook} seed={seed} extraClass={s.gHero} />
 
-      {/* 방문객 (꽃을 준 / 회수한 사람) */}
+      {/* 방문객 (꽃을 준 사람) */}
       {visitor && <Walker who={visitor} look={DEFAULT_VISITOR} seed={seed} />}
 
       {/* 손에서 손으로 날아가는 꽃다발 */}

@@ -167,16 +167,6 @@
 }
 
 /* 실제 클릭을 받는 투명 Google 공식 버튼 레이어 */
-.googleHiddenLayer {
-  position: absolute;
-  inset: 0;
-  opacity: 0.0001;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  cursor: pointer;
-}
 
 /* 구분선 */
 .divider {

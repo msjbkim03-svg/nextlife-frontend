@@ -23,13 +23,9 @@ import AdminEvents from './pages/admin/AdminEvents';
 import AdminHistReview from './pages/admin/AdminHistReview';
 import AdminMembers from './pages/admin/AdminMembers';
 import AdminChat from './pages/admin/AdminChat';
+import AdminReports from './pages/admin/AdminReports';
 import MemorialListPage from './pages/memorial/MemorialListPage';
 import MemorialRoomPage from './pages/memorial/MemorialRoomPage';
-import MemorialRoomTab from './pages/memorial/MemorialRoomTab';
-import MemorialVideoTab from './pages/memorial/MemorialVideoTab';
-import MemorialAlbumTab from './pages/memorial/MemorialAlbumTab';
-import MemorialGuestTab from './pages/memorial/MemorialGuestTab';
-import MemorialLastTab from './pages/memorial/MemorialLastTab';
 import PrivacyPage from './pages/policy/PrivacyPage';
 import TermsPage from './pages/policy/TermsPage';
 
@@ -71,13 +67,8 @@ function App() {
 
         {/* B01 추모관 목록 (헤더·메인 [추모관]) → 방 */}
         <Route path="/memorial" element={<MemorialListPage />} />
-        <Route path="/memorial/:lifeId" element={<MemorialRoomPage />}>
-          <Route index element={<MemorialRoomTab />} />
-          <Route path="video" element={<MemorialVideoTab />} />
-          <Route path="album" element={<MemorialAlbumTab />} />
-          <Route path="guest" element={<MemorialGuestTab />} />
-          <Route path="last" element={<MemorialLastTab />} />
-        </Route>
+        {/* 전시실 한 화면 (12/21: 빈 탭 파일 5개 정리) - 예전 주소 /video·/guest·/last 는 전시실이 주소 끝을 보고 그 탭을 엶 */}
+        <Route path="/memorial/:lifeId/*" element={<MemorialRoomPage />} />
         
         {/* A04 관리자 메인 */}
          <Route path="/admin" element={<AdminMain />} />
@@ -86,6 +77,7 @@ function App() {
         <Route path="/admin/hist-review" element={<AdminHistReview />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/chat" element={<AdminChat />} />
+        <Route path="/admin/reports" element={<AdminReports />} />
         {/* 개인정보처리방침 · 이용약관 (12/14 런칭 준비) */}
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

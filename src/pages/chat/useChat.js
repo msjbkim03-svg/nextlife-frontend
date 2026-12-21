@@ -12,7 +12,9 @@ import client, { getFreshToken } from "../../api/api";
 import { formatErrorMsg } from "../../utils/bannedMsg";
 
 const API_BASE = import.meta.env.VITE_API_URL || `https://dev1.nextlife.now`;
-const WS_URL = import.meta.env.VITE_WS_URL || `wss://dev1.nextlife.now/ws`;
+// 웹소켓 주소: VITE_WS_URL 이 있으면 그것, 없으면 API 주소(VITE_API_URL)의 http → ws + /ws (PlayPage 와 같은 방식)
+// → 로컬에서 VITE_API_URL=http://localhost:8080 만 적어도 채팅이 배포 서버가 아니라 로컬 서버로 감
+const WS_URL = import.meta.env.VITE_WS_URL || (import.meta.env.VITE_API_URL || "https://dev1.nextlife.now").replace(/^http/, "ws") + "/ws";
 const PLACE_LIMIT = 10; // 장소별 대화 정원 (선착순 10명까지 채팅 가능, 11번째부터는 화면에 보이되 채팅만 제한)
 const BUBBLE_MS = 2000;
 const ERROR_MS = 3000;
@@ -32,6 +34,18 @@ const myIdOf = (token) => {
   }
 };
 
+// 비회원 번호 = 서버(ChatService.guestIdOf)와 똑같이 guestToken 으로 계산 (12/18)
+//   서버가 이 번호로 명단에 넣으므로, 화면도 같은 번호여야 "명단 속 나"를 찾음
+//   계산: 자바 String.hashCode 와 같은 방법 → 0 ~ 999,999,999 로 줄이고 → -1 ~ -1,000,000,000
+const guestIdOf = (guestToken) => {
+  if (!guestToken) return null;
+  let h = 0;
+  for (let i = 0; i < guestToken.length; i++) {
+    h = (Math.imul(31, h) + guestToken.charCodeAt(i)) | 0;
+  }
+  return -1 - (((h % 1000000000) + 1000000000) % 1000000000);
+};
+
 const xOf = (id) => 15 + ((id * 37) % 70);
 
 function useChat(countryCode, me) {
@@ -40,6 +54,17 @@ function useChat(countryCode, me) {
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const [currentPlace, setCurrentPlace] = useState(me.place || "home"); // 현재 보고 있는 장소 (장소별 10명 정원 계산용)
+  // (12/21) 다른 탭에서 로그아웃·로그인하면(localStorage 'token' 바뀜) 이 탭도 다시 그려서 내 정보를 다시 보냄
+  //   → 로그아웃했으면 서버가 이 탭을 회원 명단에서 빼고, 로그인했으면 회원으로 바꿔 줌
+  //   (예전: 다른 탭에서 로그아웃해도 이 마을 탭은 계속 회원으로 움직이며 온라인으로 남았음)
+  const [, setAuthTick] = useState(0);
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "token" || e.key === null) setAuthTick((n) => n + 1);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [now, setNow] = useState(() => Date.now());
   const atHome = currentPlace === "home"; // 집 안에서는 다른 사람이 안 보여서 말도 막음
   const stompRef = useRef(null);
@@ -47,11 +72,11 @@ function useChat(countryCode, me) {
   const lastMove = useRef({ at: 0, walking: false });
 
   const location = useLocation();
-  const [guestId] = useState(()=> -1 - Math.floor(Math.random() * 1000000000));
+  const [tempId] = useState(()=> -1 - Math.floor(Math.random() * 1000000000)); // guestToken 이 없을 때만 (서버가 입장을 거절함)
   // 인게임 로그인 팝업(AuthModal)으로 로그인해 주소(location)가 돌아올 때도 토큰을 즉시 다시 읽음
   const token = localStorage.getItem("token");
   void location.key;
-  const myId = token ? myIdOf(token) : guestId;
+  const myId = token ? myIdOf(token) : (guestIdOf(localStorage.getItem("guestToken")) ?? tempId);
   const clientIdRef = useRef("");
 
   useEffect(() => {
@@ -109,7 +134,7 @@ function useChat(countryCode, me) {
           stomp.publish({ destination: `/app/chat/${countryCode}/leave`, body: "{}" });
         } catch { /* 무시 */ }
       }
-      // 백엔드(80포트)로 언로드 시에도 전달되도록 keepalive fetch 사용 (CORS allowedOrigins("*")와 호환)
+      // 페이지가 닫혀도 백엔드로 전달되도록 keepalive fetch 사용 (CORS 허용 주소 목록에 있는 화면에서만)
       try {
         fetch(`${API_BASE}/api/chat/${countryCode}/leave`, {
           method: "POST",
