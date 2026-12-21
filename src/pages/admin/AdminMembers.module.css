@@ -89,3 +89,6 @@
   vertical-align: middle;
 }
 .off { background: var(--ink-sub); }
+
+/* 정지 · 강제 탈퇴 버튼 나란히 */
+.rowActions { display: flex; gap: var(--sp-1); }

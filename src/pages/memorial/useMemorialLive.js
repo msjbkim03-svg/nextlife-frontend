@@ -14,7 +14,9 @@ import { Client } from "@stomp/stompjs";
 //      → 꽃 수만 바꿈 (내 꽃 여부 myCandle 은 그대로)
 //   4. 화면을 떠나거나 다른 전시로 가면 연결 끊기
 // 예: useMemorialLive(lifeId, setRoom, setGivers);
-const WS_URL = import.meta.env.VITE_WS_URL || `wss://dev1.nextlife.now/ws`;
+// 웹소켓 주소: VITE_WS_URL 이 있으면 그것, 없으면 API 주소(VITE_API_URL)의 http → ws + /ws (PlayPage 와 같은 방식)
+// → 로컬에서 VITE_API_URL=http://localhost:8080 만 적어도 채팅이 배포 서버가 아니라 로컬 서버로 감
+const WS_URL = import.meta.env.VITE_WS_URL || (import.meta.env.VITE_API_URL || "https://dev1.nextlife.now").replace(/^http/, "ws") + "/ws";
 
 function useMemorialLive(lifeId, setRoom, setGivers) {
   useEffect(() => {

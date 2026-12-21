@@ -23,6 +23,7 @@ import AdminEvents from './pages/admin/AdminEvents';
 import AdminHistReview from './pages/admin/AdminHistReview';
 import AdminMembers from './pages/admin/AdminMembers';
 import AdminChat from './pages/admin/AdminChat';
+import AdminReports from './pages/admin/AdminReports';
 import MemorialListPage from './pages/memorial/MemorialListPage';
 import MemorialRoomPage from './pages/memorial/MemorialRoomPage';
 import PrivacyPage from './pages/policy/PrivacyPage';
@@ -76,6 +77,7 @@ function App() {
         <Route path="/admin/hist-review" element={<AdminHistReview />} />
         <Route path="/admin/members" element={<AdminMembers />} />
         <Route path="/admin/chat" element={<AdminChat />} />
+        <Route path="/admin/reports" element={<AdminReports />} />
         {/* 개인정보처리방침 · 이용약관 (12/14 런칭 준비) */}
         <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/terms" element={<TermsPage />} />

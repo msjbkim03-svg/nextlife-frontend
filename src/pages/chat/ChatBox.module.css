@@ -9,7 +9,27 @@
 .form { display: flex; gap: 8px; }
 .input { flex: 1; min-width: 0; height: 36px; }
 
-.info { display: flex; gap: 10px; font-size: 12px; color: var(--ink-light); }
+.info { display: flex; gap: 10px; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-light); }
+
+/* 말하기 버튼 아래 신고 버튼 (줄 오른쪽 끝 = 말하기 버튼 바로 밑) */
+/* 시안 6번: 사이렌 아이콘 + 연한 빨강 알약 (배경은 --red 를 12%만 섞어서 다크 모드에서도 어울리게) */
+.report {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 12px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.report:hover { background: color-mix(in srgb, var(--red) 22%, transparent); }
 .error { margin: 2px 0 0; font-size: 12px; color: var(--red); }
 
 .guest { margin: 0; font-size: 13px; color: var(--ink-light); }
