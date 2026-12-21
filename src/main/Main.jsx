@@ -157,7 +157,7 @@ function Main() {
           {feed.ok && !feed.born.length && <p className="ms-empty">아직 태어난 사람이 없어요. 첫 번째로 태어나 보세요.</p>}
           {feed.ok === false && <p className="ms-empty">목록을 불러오지 못했어요.</p>}
         </Panel>
-        <Panel title="방금 끝난 인생" right={<Link to="/memorial" className="ms-more">추모관 <span aria-hidden="true">→</span></Link>} className="ms-c2">
+        <Panel title="방금 끝난 인생" right={<Link to="/memorial" className="ms-more">전시회 <span aria-hidden="true">→</span></Link>} className="ms-c2">
           <FeedList items={feed.died.map((it) => ({
             ...it,
             side: (

@@ -77,7 +77,6 @@ function BirthPage() {
       setQuestError('');
       setQuestRetry(false);
     } catch (e) {
-      console.log('퀘스트 저장 실패', e.response?.data);
       if (e.response?.status === 401) {
         setQuestError('로그인이 만료되어 퀘스트를 저장하지 못했어요. 다시 로그인해 주세요.');
         setQuestRetry(false);

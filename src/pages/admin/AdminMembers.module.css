@@ -78,3 +78,14 @@
   gap: var(--sp-2);
   margin-top: var(--sp-3);
 }
+
+/* 온라인·오프라인 점 */
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+  vertical-align: middle;
+}
+.off { background: var(--ink-sub); }

@@ -11,7 +11,7 @@ import styles from "./AdminMembers.module.css";
 
 // A01 관리자 회원 관리  주소: /admin/members (관리자만)
 // 검색(아이디·닉네임·이메일 + 상태) → 목록 10명씩 → 강제 탈퇴(확인 창)
-const STATUS_NAME = { ACTIVE: "활동 중", WITHDRAWN: "탈퇴" };
+// 상태: 접속 중이면 초록 "온라인", 아니면 "오프라인", 탈퇴는 빨강 (15초마다 새로 불러옴)
 
 function AdminMembers() {
   const navi = useNavigate();
@@ -45,14 +45,20 @@ function AdminMembers() {
       });
   }, [search, page, reload, navi]);
 
-  // 2. 검색 버튼 (또는 Enter) → 1페이지부터
+  // 2. 15초마다 목록을 다시 불러와서 온라인·오프라인을 새로 고침
+  useEffect(() => {
+    const timer = setInterval(() => setReload((n) => n + 1), 15000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // 3. 검색 버튼 (또는 Enter) → 1페이지부터
   const handleSearch = (e) => {
     if (e?.preventDefault) e.preventDefault();
     setSearch({ keyword: keyword.trim(), status });
     setPage(1);
   };
 
-  // 3. 확인 창의 [탈퇴시키기]
+  // 4. 확인 창의 [탈퇴시키기]
   const withdraw = async () => {
     if (busy) return;
     setBusy(true);
@@ -98,7 +104,7 @@ function AdminMembers() {
           />
           <select className={styles.select} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">전체</option>
-            <option value="ACTIVE">활동 중</option>
+            <option value="ACTIVE">가입 회원</option>
             <option value="WITHDRAWN">탈퇴</option>
           </select>
           <Button type="primary" onClick={handleSearch}>검색</Button>
@@ -129,7 +135,15 @@ function AdminMembers() {
                   <td>{m.memberRole === "ADMIN" ? <Badge color="gold">관리자</Badge> : "회원"}</td>
                   <td>{m.point}P</td>
                   <td>{m.lifeCount}번</td>
-                  <td><Badge color={m.status === "ACTIVE" ? "green" : "red"}>{STATUS_NAME[m.status]}</Badge></td>
+                  <td>
+                    {m.status === "WITHDRAWN" ? (
+                      <Badge color="red">탈퇴</Badge>
+                    ) : m.online ? (
+                      <Badge color="green"><span className={styles.dot} />온라인</Badge>
+                    ) : (
+                      <Badge><span className={`${styles.dot} ${styles.off}`} />오프라인</Badge>
+                    )}
+                  </td>
                   <td>{m.joinDate}</td>
                   <td>
                     {/* 활동 중인 일반 회원만 탈퇴 버튼 (관리자·이미 탈퇴한 회원은 없음, 서버에서도 한 번 더 막음) */}

@@ -22,22 +22,6 @@ export function toRoom(d) {
   };
 }
 
-// 나이 → 묶음 이름 (예전 사진첩 화면이 씀, 지금은 안 씀)
-export function groupName(age) {
-  if (age < 13) return "어린 시절";
-  if (age < 20) return "10대";
-  return `${Math.floor(age / 10) * 10}대`;
-}
-
-// 묶음 이름 → 연도 범위 (예: 2026 – 2038)
-export function groupRange(name, birthYear, deathYear) {
-  let from, to;
-  if (name === "어린 시절") { from = 0; to = 12; }
-  else if (name === "10대") { from = 13; to = 19; }
-  else { from = parseInt(name, 10); to = from + 9; }
-  return `${birthYear + from} – ${Math.min(birthYear + to, deathYear)}`;
-}
-
 // 받침 보고 '이' / '가' 고르기 (한글 아니면 영어 모음으로 끝날 때만 '가')
 function iga(word) {
   const c = word.charAt(word.length - 1);
