@@ -30,19 +30,24 @@ function AdminMembers() {
   const [busy, setBusy] = useState(false);      // 탈퇴 요청 보내는 중 (연타 막기)
 
   // 1. 검색 조건·페이지가 바뀌거나 탈퇴 처리 뒤에 목록 다시 불러오기
+  // (12/21) 페이지를 빨리 넘기거나 15초 새로 고침과 겹쳐도 늦게 온 예전 응답은 버림
   useEffect(() => {
+    let alive = true;
     client.get("/api/admin/members", { params: { ...search, page } })
       .then((resp) => {
+        if (!alive) return;
         setData(resp.data);
         setError("");
       })
       .catch((err) => {
+        if (!alive) return;
         if (err.response?.status === 401) {
           navi("/login", { state: { message: "로그인이 필요해요." } });
           return;
         }
         setError(err.response?.status === 403 ? "관리자만 볼 수 있어요." : "회원 목록을 불러오지 못했어요.");
       });
+    return () => { alive = false; };
   }, [search, page, reload, navi]);
 
   // 2. 15초마다 목록을 다시 불러와서 온라인·오프라인을 새로 고침

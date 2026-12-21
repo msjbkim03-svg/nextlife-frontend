@@ -83,7 +83,7 @@ function JoinPage() {
     const rules = {
       loginId: [/^[a-zA-Z0-9]{4,20}$/.test(value), "아이디는 영문·숫자 4~20자로 입력해 주세요."],
       nickname: [nick.length >= 2 && nick.length <= 10, "닉네임은 2~10자로 입력해 주세요."],
-      email: [/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(value.trim()), "이메일 형식이 맞지 않아요."],
+      email: [/^[\w.+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(value.trim()), "이메일 형식이 맞지 않아요."],
     };
     if (!rules[field][0]) return setHint(field, false, rules[field][1]);
 
@@ -113,7 +113,7 @@ function JoinPage() {
     if (!/^[a-zA-Z0-9]{4,20}$/.test(form.loginId)) {
       return setError("아이디는 영문·숫자 4~20자로 입력해 주세요.");
     }
-    if (!/^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9]).{8,20}$/.test(form.password)) {
+    if (!/^(?=.*[a-zA-Z])(?=.*[0-9])(?=.*[^a-zA-Z0-9\s])\S{8,20}$/.test(form.password)) {
       return setError("비밀번호는 영문·숫자·특수문자를 포함해 8~20자로 입력해 주세요.");
     }
     if (form.password !== form.passwordCheck) {
@@ -253,7 +253,10 @@ function JoinPage() {
               <div className={styles.agreeText}>
                 <p><b>수집 항목</b> 아이디, 비밀번호, 닉네임, 이메일, 전화번호</p>
                 <p><b>이용 목적</b> 회원 식별, 로그인, 아이디·비밀번호 찾기, 서비스 이용 안내</p>
-                <p><b>보유 기간</b> 회원 탈퇴 시까지</p>
+                <p><b>보유 기간</b> 회원 탈퇴 시까지. 탈퇴하면 전화번호는 바로 지우고 이메일은 알아볼 수 없게 바꿔요. 아이디·닉네임과 게임·전시회 기록은 남아요.</p>
+                <p className={styles.agreeNote}>
+                  <a href="/privacy" target="_blank" rel="noopener noreferrer">개인정보처리방침 전체 보기</a>
+                </p>
                 <p className={styles.agreeNote}>동의하지 않으면 회원가입을 할 수 없어요. 비회원으로는 계속 이용할 수 있어요.</p>
               </div>
             )}

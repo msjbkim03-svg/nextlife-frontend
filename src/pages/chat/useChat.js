@@ -52,6 +52,17 @@ function useChat(countryCode, me) {
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
   const [currentPlace, setCurrentPlace] = useState(me.place || "home"); // 현재 보고 있는 장소 (장소별 10명 정원 계산용)
+  // (12/21) 다른 탭에서 로그아웃·로그인하면(localStorage 'token' 바뀜) 이 탭도 다시 그려서 내 정보를 다시 보냄
+  //   → 로그아웃했으면 서버가 이 탭을 회원 명단에서 빼고, 로그인했으면 회원으로 바꿔 줌
+  //   (예전: 다른 탭에서 로그아웃해도 이 마을 탭은 계속 회원으로 움직이며 온라인으로 남았음)
+  const [, setAuthTick] = useState(0);
+  useEffect(() => {
+    const onStorage = (e) => {
+      if (e.key === "token" || e.key === null) setAuthTick((n) => n + 1);
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   const [now, setNow] = useState(() => Date.now());
   const atHome = currentPlace === "home"; // 집 안에서는 다른 사람이 안 보여서 말도 막음
   const stompRef = useRef(null);

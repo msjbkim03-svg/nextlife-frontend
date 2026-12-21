@@ -72,7 +72,15 @@ const doRefresh = async () => {
     if (!now) throw new Error('로그아웃됨');
     // 다른 탭이 방금 새로 받아 두었으면 그걸 씀 (같은 쿠키로 두 번 받지 않게)
     if (now !== before && !isExpired(now)) return now;
-    const resp = await authClient.post('/api/auth/refresh');
+    let resp;
+    try {
+      resp = await authClient.post('/api/auth/refresh');
+    } catch (e) {
+      // 409 = 다른 탭이 방금 새로 받음 (12/21) → 그 탭이 저장한 토큰을 씀
+      const other = localStorage.getItem('token');
+      if (e.response?.status === 409 && other && other !== before && !isExpired(other)) return other;
+      throw e;
+    }
     // 기다리는 사이 로그아웃했으면 되살리지 않음
     if (!localStorage.getItem('token')) throw new Error('로그아웃됨');
     saveLogin(resp.data);
@@ -84,6 +92,11 @@ const doRefresh = async () => {
   }
   return run();
 };
+
+// 새로 받기 실패가 "로그인이 진짜 끝남"인지 (12/21)
+//   401 = 14일 지남·비밀번호 변경·탈퇴 → 로그아웃
+//   503(서버 Redis 잠깐 장애)·409·네트워크 오류 → 로그인은 그대로 두고 이번 요청만 실패
+const loginEnded = (e) => e?.response?.status === 401;
 
 // 새 Access 토큰 받기 (실패하면 Promise 가 reject)
 export const refreshAccessToken = () => {
@@ -135,16 +148,19 @@ export const getFreshToken = async () => {
   if (!isExpired(token)) return token;
   try {
     return await refreshAccessToken();
-  } catch {
-    if (localStorage.getItem('token')) clearLogin();
+  } catch (e) {
+    if (loginEnded(e) && localStorage.getItem('token')) clearLogin();
     return null;
   }
 };
 
 // 로그아웃: 서버의 Refresh 토큰을 지우고(쿠키도 지움) 브라우저 로그인 정보도 지움
+// (12/21) 지금 Access 토큰도 같이 보내서 서버가 로그아웃 명단에 올림 → 남은 30분 동안도 못 씀
 export const logout = async () => {
+  const token = localStorage.getItem('token');
   try {
-    await authClient.post('/api/auth/logout');
+    await authClient.post('/api/auth/logout', null,
+      token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
   } catch { /* 서버가 안 돼도 화면은 로그아웃 */ }
   clearLogin();
 };
@@ -169,9 +185,12 @@ client.interceptors.request.use(async (config) => {
   if (token && isExpired(token)) {
     try {
       token = await refreshAccessToken();
-    } catch {
+    } catch (e) {
       if (!localStorage.getItem('token')) {
         // 그사이 로그아웃함
+      } else if (!loginEnded(e)) {
+        // 서버·네트워크가 잠깐 안 됨 → 로그인은 그대로, 이번 요청만 실패
+        return Promise.reject(e);
       } else if (isMemberOnly(config.url)) {
         goLoginExpired();
         return Promise.reject(new Error('로그인이 만료됐어요.'));
@@ -204,8 +223,9 @@ client.interceptors.response.use(
         const token = await refreshAccessToken();
         config.headers.Authorization = `Bearer ${token}`;
         return client(config);
-      } catch {
-        // 아래에서 로그인 화면으로
+      } catch (e) {
+        if (!loginEnded(e)) return Promise.reject(err); // 잠깐 문제 → 로그인 유지
+        // 진짜 끝남 → 아래에서 로그인 화면으로
       }
     }
     if (localStorage.getItem('token')) goLoginExpired();
