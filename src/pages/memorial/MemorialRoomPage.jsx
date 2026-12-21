@@ -349,8 +349,10 @@ function MemorialRoomPage() {
   const family = film?.film?.life?.family;
   const farewell = family ? funeralText(family) : null;
   const days = Math.round(room.deathAge * 365.25);
-  // 주인이 고른 마지막 작품 (없거나 번호가 넘치면 null → 예전처럼 작별 장면, 12/21)
-  const finalPick = room.finalWork != null ? works[room.finalWork] ?? null : null;
+  // 주인이 고른 가장 빛나는 순간 (12/21)
+  //   번호는 엔딩 영상 장면 목록(그림 있는 작품) 기준 → 영상 재료를 못 받아 글 작품만 있을 때는 쓰지 않음 (번호가 다른 목록을 가리키게 되니까)
+  //   없거나 번호가 넘치면 null → 예전처럼 작별 장면
+  const finalPick = room.finalWork != null && works[room.finalWork]?.v ? works[room.finalWork] : null;
 
   return (
     <main className={`page ${s.page}`}>
@@ -519,7 +521,7 @@ function MemorialRoomPage() {
               </header>
 
               <div className={s.postPic}>
-                {room.finalWork != null && !exhibit ? (
+                {room.finalWork != null && film === null ? (
                   <div className={s.pickBig} aria-hidden="true" /> /* 고른 작품을 불러오는 중: 작별 장면이 잠깐 보였다 바뀌지 않게 빈칸 */
                 ) : finalPick ? (
                   finalPick.v ? <MemorialScene v={finalPick.v} live /> : <div className={s.pickBig}>{finalPick.text}</div>
@@ -679,7 +681,7 @@ function MemorialRoomPage() {
             <span>지워진 방명록과 꽃은 <em>되돌릴 수 없어요.</em></span>
           </p>
           <ul className={s.closeList}>
-            <li>방명록 <b>{room.comments.length}개</b>와 꽃 <b>{room.tributeCount}송이</b>가 함께 지워져요.</li>
+            <li>방명록 <b>{room.comments.length.toLocaleString()}개</b>와 꽃 <b>{room.tributeCount.toLocaleString()}송이</b>가 함께 지워져요.</li>
             <li>전시 목록에서 빠지고, 다른 사람은 더 이상 볼 수 없어요.</li>
             <li>전시는 나중에 이 화면에서 다시 열 수 있어요.</li>
           </ul>
