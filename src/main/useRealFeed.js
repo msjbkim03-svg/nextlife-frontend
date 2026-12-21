@@ -46,19 +46,31 @@ function nowOf(r) {
   return { kind: 'alive', text: r.currentAge != null ? `지금 ${r.currentAge}세` : '살아가는 중' };
 }
 
+// 처음 본 시각을 보존해 5초 폴링이 겹쳐도 8초(NOTICE_MS) 동안 알림·파동이 끊기지 않게 함
+function popOf(id, base, seen) {
+  if (!seen) return { pop: null, fresh: false, ts: 0 };
+  if (!seen.has(id)) return { pop: base, fresh: true, ts: base };
+  const prevTs = seen.get(id);
+  const alive = prevTs > 0 && base - prevTs < NOTICE_MS;
+  return { pop: alive ? prevTs : null, fresh: alive, ts: prevTs };
+}
+
 // 지구본 별: 지금 플레이 중인 사람 (pop = 이번에 처음 받은 사람이면 받은 시각 → 별이 퍼짐)
 function toNow(r, base, seen) {
-  const fresh = !!seen && !seen.has('n' + r.lifeId);
-  return { id: 'n' + r.lifeId, ...posOf(r.countryCode, r.lifeId), pop: fresh ? base : null, name: r.name, age: r.currentAge };
+  const id = 'n' + r.lifeId;
+  const { pop, ts } = popOf(id, base, seen);
+  return { id, _ts: ts, ...posOf(r.countryCode, r.lifeId), pop, name: r.name, age: r.currentAge };
 }
 
 function toBorn(r, base, seen) {
+  const id = 'b' + r.lifeId;
   const at = base - (r.agoSec || 0) * 1000;
-  const fresh = !!seen && !seen.has('b' + r.lifeId);
+  const { pop, fresh, ts } = popOf(id, base, seen);
   return {
-    id: 'b' + r.lifeId,
+    id,
+    _ts: ts,
     at,
-    pop: fresh ? base : null,
+    pop,
     fresh,
     ...posOf(r.countryCode, r.lifeId),
     flag: flagOf(r.countryCode),
@@ -71,12 +83,14 @@ function toBorn(r, base, seen) {
 }
 
 function toDied(r, base, seen) {
+  const id = 'd' + r.lifeId;
   const at = base - (r.agoSec || 0) * 1000;
-  const fresh = !!seen && !seen.has('d' + r.lifeId);
+  const { pop, fresh, ts } = popOf(id, base, seen);
   return {
-    id: 'd' + r.lifeId,
+    id,
+    _ts: ts,
     at,
-    pop: fresh ? base : null,
+    pop,
     fresh,
     ...posOf(r.countryCode, r.lifeId),
     flag: flagOf(r.countryCode),
@@ -93,7 +107,7 @@ function toDied(r, base, seen) {
 export default function useRealFeed({ show = 3 } = {}) {
   const [data, setData] = useState({ born: [], died: [], now: [], counts: null, ok: null });
   const [now, setNow] = useState(0); // 1초마다 바뀌는 지금 시각 (화면 그릴 때 Date.now() 를 직접 부르지 않게)
-  const seen = useRef(null); // 처음 읽은 줄은 깜빡이지 않게 (null = 아직 한 번도 안 읽음)
+  const seen = useRef(null); // Map<id, firstPopTs> (null = 아직 한 번도 안 읽음)
 
   useEffect(() => {
     let alive = true;
@@ -107,7 +121,17 @@ export default function useRealFeed({ show = 3 } = {}) {
           const born = (res.data?.born || []).map((r) => toBorn(r, now, prev));
           const died = (res.data?.died || []).map((r) => toDied(r, now, prev));
           const playing = (res.data?.now || []).map((r) => toNow(r, now, prev));
-          seen.current = new Set([...(prev || []), ...born.map((x) => x.id), ...died.map((x) => x.id), ...playing.map((x) => x.id)]);
+          const nextSeen = prev ? new Map(prev) : new Map();
+          [...born, ...died, ...playing].forEach((x) => {
+            if (!nextSeen.has(x.id)) nextSeen.set(x.id, x._ts);
+          });
+          // 오래된 항목 정리로 장시간 열어 둘 때 메모리 무한 누적 방지
+          while (nextSeen.size > 500) {
+            const firstKey = nextSeen.keys().next().value;
+            if (firstKey == null) break;
+            nextSeen.delete(firstKey);
+          }
+          seen.current = nextSeen;
           setData({ born, died, now: playing, counts: res.data?.counts || null, ok: true, at: now });
         })
         .catch(() => { if (alive) setData((d) => ({ ...d, ok: false })); })

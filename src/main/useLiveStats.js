@@ -23,8 +23,8 @@ export function useAsiaCounter() {
 
   const midnight = new Date(now);
   midnight.setHours(0, 0, 0, 0);
-  const secToday = (now - midnight.getTime()) / 1000;
-  const secPage = (now - openedAt) / 1000;
+  const secToday = Math.max(0, (now - midnight.getTime()) / 1000);
+  const secPage = Math.max(0, (now - openedAt) / 1000);
 
   return {
     bornToday: Math.floor(secToday * BIRTHS_PER_SEC),

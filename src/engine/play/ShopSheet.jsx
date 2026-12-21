@@ -35,23 +35,23 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
     return () => { alive = false; };
   }, [open, lifeId, guestToken]);
 
-  // Esc 로 닫기
+  // Esc 로 닫기 (요청 처리 중엔 닫기 차단)
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => { if (e.key === 'Escape' && !busy) onClose(); };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, onClose]);
+  }, [open, busy, onClose]);
 
   if (!open) return null;
-  const k = data?.krwPerUsd ?? life.krwPerUsd;
+  const k = data?.krwPerUsd ?? life?.krwPerUsd;
 
   const send = async (url, body) => {
     if (busy) return;
     setBusy(true);
     try {
-      await waitIdle();
-      const res = await client.post(url, { lifeId: life.lifeId, guestToken, atAge: age, ...body });
+      if (waitIdle) await waitIdle();
+      const res = await client.post(url, { lifeId: life?.lifeId, guestToken, atAge: age, ...body });
       setArmed(null);
       setData(res.data);
       setMsg(res.data.message || '');
@@ -69,10 +69,10 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
   // 내 집 마련처럼 대출이 드는 항목: 계약금 · 대출 · 이자를 미리 보여 주고, 한 번 더 눌러야 삼
   const loanLine = (x) => {
     if (!x.ok || x.loan == null) return null;
-    const own = x.price - (x.loan || 0) - (x.help || 0);
+    const own = Math.max(0, (x.price || 0) - (x.loan || 0) - (x.help || 0));
     const parts = [`내 돈 ${won(own, k)}`];
     if (x.help > 0) parts.push(`부모님 도움 ${won(x.help, k)}`);
-    if (x.loan > 0) parts.push(`대출 ${won(x.loan, k)} · 이자 약 ${won(x.interest, k)}`);
+    if (x.loan > 0) parts.push(`대출 ${won(x.loan, k)} · 이자 약 ${won(x.interest || 0, k)}`);
     else parts.push('대출 없음');
     return parts.join(' · ');
   };
@@ -102,11 +102,11 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
   };
 
   return (
-    <div className="dec-back" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="dec-back" onPointerDown={(e) => { if (e.target === e.currentTarget && !busy) onClose(); }}>
       <div className="shop" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
         <div className="dec-hd">
           <span>돈 쓰기 · 투자</span>
-          <span>{age}세 · {life.birthYear + age}년</span>
+          <span>{age}세{life?.birthYear != null ? ` · ${life.birthYear + age}년` : ''}</span>
         </div>
         <div className="shop-bd">
           <h2 id="shopTitle" className="shop-title">
@@ -152,7 +152,7 @@ function ShopSheet({ open = true, life, age, guestToken, waitIdle, onDone, onClo
             </>
           )}
           <div className="dec-foot">
-            <button type="button" className="shop-b ghost" onClick={onClose}>닫기</button>
+            <button type="button" className="shop-b ghost" disabled={busy} onClick={onClose}>닫기</button>
           </div>
         </div>
       </div>

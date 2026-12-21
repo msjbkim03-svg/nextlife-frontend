@@ -21,16 +21,22 @@ import styles from './AiPanels.module.css';
 const MAX_LENGTH = 200; // 백엔드 QaService.MAX_QUESTION_LENGTH 와 같게
 const CHILD_AGE = 13;   // 이 나이 전에 떠나면 어머니가 답함
 
+const readStorage = (k) => {
+  try { return localStorage.getItem(k); } catch { return null; }
+};
+
 // link: 결과 링크(?guest=)로 받은 비회원 토큰 (없으면 이 브라우저 것)
 function guestToken(link) {
-  return link || (localStorage.getItem('token') ? null : localStorage.getItem('guestToken'));
+  return link || (readStorage('token') ? null : readStorage('guestToken'));
 }
 
 // 받침 있으면 a, 없으면 b ('샤프나는' / '민준은', '샤프나예요' / '민준이에요')
 function josa(word, a, b) {
-  const c = String(word || '').charCodeAt(String(word || '').length - 1);
+  if (word == null || word === '') return '';
+  const s = String(word);
+  const c = s.charCodeAt(s.length - 1);
   const has = c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
-  return word + (has ? a : b);
+  return s + (has ? a : b);
 }
 
 function withCites(text) {
@@ -50,7 +56,8 @@ function suggestionsOf(r, happyAge, child) {
     ];
   }
   const q = [];
-  if (r.currentCountry && r.currentCountry !== r.birthCountry) q.push(`${ro(r.currentCountryName)} 떠날 때 어땠어요?`);
+  const curCountry = r.currentCountryName || r.currentCountry;
+  if (r.currentCountry && r.currentCountry !== r.birthCountry && curCountry) q.push(`${ro(curCountry)} 떠날 때 어땠어요?`);
   const ret = retireAge(r.events, r.years);
   const job = (r.years || []).filter((y) => y.age < ret).map((y) => y.jobName).filter(Boolean);
   if (job.length) {
@@ -66,49 +73,85 @@ function suggestionsOf(r, happyAge, child) {
 }
 
 function QnaPanel({ lifeId, guestToken: linkToken, r, happyAge, costume }) {
+  const [prevId, setPrevId] = useState(lifeId);
   const [list, setList] = useState([]);
   const [question, setQuestion] = useState('');
   const [asking, setAsking] = useState('');   // 보내는 중인 질문 (말풍선 미리 보여 주기)
   const [error, setError] = useState('');
   const bottomRef = useRef(null);
+  const sendingRef = useRef(false);           // 연타 중복 전송 방지
+  const activeIdRef = useRef(lifeId);
+  const mountedRef = useRef(true);
   const navigate = useNavigate();
   const location = useLocation();
-  const canAsk = !!localStorage.getItem('token') || !!r?.mine; // 로그인 회원 또는 내 인생
+  const canAsk = !!readStorage('token') || !!r?.mine; // 로그인 회원 또는 내 인생
+
+  // 다른 인생으로 바뀌면 이전 대화 상태 초기화
+  if (prevId !== lifeId) {
+    setPrevId(lifeId);
+    setList([]);
+    setQuestion('');
+    setAsking('');
+    setError('');
+  }
+  useEffect(() => {
+    activeIdRef.current = lifeId;
+    sendingRef.current = false;
+  }, [lifeId]);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
 
   const child = (r?.deathAge ?? 99) < CHILD_AGE;
-  const who = child ? `${r.name}의 어머니` : r.name;
-  const look = useMemo(() => (child
-    ? lookOf({ gender: 'F', age: 30 + (r.deathAge || 0) })
-    : lookOf({ gender: r.gender, age: r.deathAge, costume })), [child, r, costume]);
+  const who = r ? (child ? `${r.name}의 어머니` : r.name) : '';
+  const look = useMemo(() => {
+    if (!r) return null;
+    return child
+      ? lookOf({ gender: 'F', age: 30 + (r.deathAge || 0) })
+      : lookOf({ gender: r.gender, age: r.deathAge, costume });
+  }, [child, r, costume]);
 
   useEffect(() => {
+    if (!list.length && !asking) return;
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }, [list, asking]);
+
+  if (!r) return null;
 
   const asked = new Set(list.map((x) => x.question));
   const chips = suggestionsOf(r, happyAge, child).filter((q) => !asked.has(q)).slice(0, 4);
 
   const ask = (q) => {
     const text = (q ?? question).trim();
-    if (!text || asking) return;
+    if (!text || asking || sendingRef.current) return;
+    sendingRef.current = true;
+    const reqId = lifeId;
     setAsking(text);
     setQuestion('');
     setError('');
     const sinceQaId = list.length ? list[0].qaId : null; // 이번 대화의 첫 질문 번호
-    client.post(`/api/qa/${lifeId}`, { question: text, guestToken: guestToken(linkToken), sinceQaId }, { timeout: 60000 })
-      .then((res) => setList((old) => [...old, res.data]))
+    client.post(`/api/qa/${reqId}`, { question: text, guestToken: guestToken(linkToken), sinceQaId }, { timeout: 60000 })
+      .then((res) => {
+        if (!mountedRef.current || activeIdRef.current !== reqId) return;
+        setList((old) => [...old, res.data]);
+      })
       .catch((err) => {
+        if (!mountedRef.current || activeIdRef.current !== reqId) return;
         setError(formatErrorMsg(err, '대답을 듣지 못했어요. 잠시 뒤 다시 물어봐 주세요.'));
         setQuestion(text);
       })
-      .finally(() => setAsking(''));
+      .finally(() => {
+        if (activeIdRef.current === reqId) sendingRef.current = false;
+        if (mountedRef.current && activeIdRef.current === reqId) setAsking('');
+      });
   };
 
-  const avatar = <span className={styles.avatar} aria-hidden="true"><Figure look={look} /></span>;
+  const avatar = look ? <span className={styles.avatar} aria-hidden="true"><Figure look={look} /></span> : null;
 
   return (
     <div className={styles.box}>
-      <div className={styles.chat}>
+      <div className={styles.chat} role="log" aria-live="polite" aria-label="대화 내용">
         {/* 첫인사 */}
         <div className={styles.them}>
           {avatar}
@@ -151,7 +194,7 @@ function QnaPanel({ lifeId, guestToken: linkToken, r, happyAge, costume }) {
             <div className={styles.me}><div className={styles.bubble}>{asking}</div></div>
             <div className={styles.them}>
               {avatar}
-              <div><span className={styles.who}>{who}</span><div className={styles.bubble + ' ' + styles.typing}><i /><i /><i /></div></div>
+              <div><span className={styles.who}>{who}</span><div className={styles.bubble + ' ' + styles.typing} role="status" aria-label="답변을 작성하고 있어요"><i /><i /><i /></div></div>
             </div>
           </div>
         )}
@@ -173,8 +216,10 @@ function QnaPanel({ lifeId, guestToken: linkToken, r, happyAge, costume }) {
 
       {canAsk && <form className={styles.form} onSubmit={(e) => { e.preventDefault(); ask(); }}>
         <input className="input" value={question} maxLength={MAX_LENGTH} disabled={!!asking}
+          aria-label={`${who}에게 물어보기`}
           placeholder={`${who}에게 물어보기 (${MAX_LENGTH}자까지)`}
-          onChange={(e) => { setQuestion(e.target.value); if (error) setError(""); }} />
+          onKeyDown={(e) => { if (e.key === 'Enter' && e.nativeEvent?.isComposing) e.preventDefault(); }}
+          onChange={(e) => { setQuestion(e.target.value); if (error) setError(''); }} />
         <Button type="primary" pill disabled={!!asking || !question.trim()} onClick={() => ask()}>보내기</Button>
       </form>}
       {error && <p className={styles.err} role="alert">{error}</p>}

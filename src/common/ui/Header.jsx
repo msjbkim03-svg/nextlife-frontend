@@ -139,7 +139,7 @@ function Header() {
     <header className="header">
       <div className="header-in">
         <Link to="/" className="header-logo"><StarIcon size={16} />환승인생</Link>
-        <nav className="header-nav">
+        <nav className="header-nav" aria-label="주요 메뉴">
           <NavLink to="/" end className={navClass}>시작하기</NavLink>
           <NavLink to="/memorial" className={navClass}>전시회</NavLink>
           <NavLink to="/life/lives" className={onLives ? 'on' : ''}>내 인생들</NavLink>
@@ -189,7 +189,7 @@ function Header() {
       </div>
     </header>
     {!hideTabbar && (
-      <nav className="tabbar" aria-label="아래 메뉴">
+      <nav className={'tabbar' + (token && isAdmin ? ' has-admin' : '')} aria-label="아래 메뉴">
         <Link to="/" className={'tabbar-i' + (onStart ? ' on' : '')} aria-current={onStart ? 'page' : undefined}>
           <StarIcon size={20} />
           <span>시작</span>
@@ -211,7 +211,20 @@ function Header() {
           </svg>
           <span>내 인생</span>
         </Link>
-        <button type="button" className={'tabbar-i' + (onHome ? ' on' : '')} onClick={goMe}>
+        {token && isAdmin && (
+          <Link to="/admin" className={'tabbar-i' + (location.pathname.startsWith('/admin') ? ' on' : '')}
+            aria-current={location.pathname.startsWith('/admin') ? 'page' : undefined}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
+              strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <rect x="14" y="14" width="7" height="7" rx="1.5" />
+            </svg>
+            <span>관리자</span>
+          </Link>
+        )}
+        <button type="button" className={'tabbar-i' + (onHome ? ' on' : '')} aria-current={onHome ? 'page' : undefined} onClick={goMe}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"
             strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <circle cx="12" cy="8" r="4" />

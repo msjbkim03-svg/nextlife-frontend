@@ -20,21 +20,25 @@ const CPS = 12;              // 한글 1초에 12자 읽는다고 봄 (보통 �
 const MOMENTS = 7;           // 큰 사건 장면 최대 7개 (+ 첫 장면 제목). 입학 · 졸업 · 일 · 결혼은 꼭 넣고 나머지를 큰 일로 채움 (11/25 동현님)
 export const CAMS = ['track', 'push', 'tilt', 'track', 'pull'];
 
-export const fa = (v, a, b) => Math.max(0, Math.min(1, (v - a) / (b - a)));
+export const fa = (v, a, b) => (a === b ? (v >= b ? 1 : 0) : Math.max(0, Math.min(1, (v - a) / (b - a))));
 export const easeS = (x) => x * x * (3 - 2 * x);
 const readMs = (t) => Math.round((1000 * [...String(t || '')].length) / CPS);
 
-// 받침 있는 글자인지 (조사 고르기)
+// 받침 있는 글자인지 (조사 고르기, null·빈 문자열 방어)
 const hasBatchim = (w) => {
-  const c = String(w || '').trim().slice(-1).charCodeAt(0);
+  const s = String(w ?? '').trim();
+  if (!s) return false;
+  const c = s.slice(-1).charCodeAt(0);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 !== 0;
 };
 const isRieul = (w) => {
-  const c = String(w || '').trim().slice(-1).charCodeAt(0);
+  const s = String(w ?? '').trim();
+  if (!s) return false;
+  const c = s.slice(-1).charCodeAt(0);
   return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 === 8;
 };
-export const ro = (w) => w + (hasBatchim(w) && !isRieul(w) ? '으로' : '로');
-const iga = (w) => w + (hasBatchim(w) ? '이' : '가');
+export const ro = (w) => (w == null || w === '' ? '' : String(w) + (hasBatchim(w) && !isRieul(w) ? '으로' : '로'));
+const iga = (w) => (w == null || w === '' ? '' : String(w) + (hasBatchim(w) ? '이' : '가'));
 
 // 나이 묶음: 어린 시절(0~12) · 10대(13~19) · 20대 · 30대 …
 export function stagesOf(age) {
@@ -52,10 +56,10 @@ const SKIP = [/^\d+세\. 같은 해/, /세계 인구가/, /남긴 재산은/, /^
 // [문장 무늬, 점수, 마을 장소, 장면 그림(FilmScene), 장면 인자]
 const RULES = [
   [/결혼식을 올렸/, 10, 'home', 'wedding'],
-  [/아이가 태어|아이가 생겼|막내가 태어|첫째|둘째|셋째|넷째/, 9, 'home', 'newborn'],
+  [/아이가 태어|아이가 생겼|막내가 태어|(?:첫째|둘째|셋째|넷째).{0,10}(?:태어|생겼|얻었|낳았|품에|안겼)/, 9, 'home', 'newborn'],
   [/피란|난민/, 9, null, 'flee'],
-  [/이민|새 나라|정착|^\d{4}년, [^.]{1,30}(으로|로) 떠났다\.|나라로 건너갔/, 9, null, 'fly'], // 엔진 이민 문장: '2003년, ○○는 키르기스스탄으로 떠났다.' · '가족이 있는 나라로 건너갔다.' ('짐을 꾸려 도시로 떠났다'는 나라 안 이사라 뺌, 11/25)
-  [/세상을 떠나|떠나보/, 7, 'home', 'loss'], // 떠나보내며 · 떠나보냈다
+  [/이민|새 나라|(?:새 나라|외국|해외|이민).{0,12}정착|^\d{4}년, [^.]{1,30}?(?<!(?:도시|시골|고향|군대|여행|유학|출장|집|학교|일터))(?:으로|(?<!으)로) 떠났다\.|나라로 건너갔/, 9, null, 'fly'], // 엔진 이민 문장만 매칭 (국내 이동·단순 정착 제외)
+  [/세상을 떠|떠나보/, 7, 'home', 'loss'], // 떠나보내며 · 떠나보냈다 · 세상을 떠났다/떠나셨다
   [/교도소|체포|수감/, 7, null, 'prison'],
   [/이혼했|^(?![^.]*연인)[^.]*각자의 길을 가기로/, 7, null, 'rain'], // 이혼만: 부부의 '각자의 길' (연인과 헤어짐 '연인과 각자의 길'은 뺌, 11/25 동현님)
   [/대학교?에 (입학|합격)|대학원/, 7, 'univ', 'grad', 'uni'],
@@ -122,7 +126,14 @@ function scoreOf(e) {
   if (scene === 'hosp' && !/암|뇌졸중|심장|수술|쓰러졌|사고를 당|다쳤|CANCER|STROKE|HEART|ACCIDENT/.test(t + (e.eventId || ''))) return { s: 0, place: null, scene: null }; // 어른도 큰 병 · 사고만 (폐렴 · 결핵 · 당뇨 같은 병은 뺌)
   if (scene === 'hosp') best -= 1; // 어른 병도 뒤로 (마지막 장면이 이미 병실일 때가 많음)
   if (scene === 'hosp') arg = /아이가|아이를/.test(t) ? 'kid' : /배우자/.test(t) ? 'pt' : /부모님|어머니|아버지/.test(t) ? 'par' : 'me';
-  if (scene === 'loss') arg = /배우자/.test(t) || /WIDOW/.test(e.eventId || '') ? 'pt' : /친구/.test(t) ? 'fr' : 'par';
+  if (scene === 'loss') {
+    arg = /배우자|아내|남편/.test(t) || /WIDOW/.test(e.eventId || '') ? 'pt'
+      : /친구/.test(t) ? 'fr'
+        : /아들|딸|아이|자녀/.test(t) ? 'kid'
+          : /형제|누나|언니|오빠|동생|(?<![가-힣])(?:큰|작은)?형(?![가-힣])/.test(t) ? 'sib'
+            : /반려|강아지|고양이|햄스터|토끼|앵무새|물고기/.test(t) ? 'pet'
+              : 'par';
+  }
   return { s: best, place, scene, arg };
 }
 
@@ -208,10 +219,15 @@ function subOf(ctx, r, m, raw) {
       }
       return null;
     }
-    case 'fly':
-      return r.currentCountry && r.currentCountry !== r.birthCountry ? `${r.countryName}의 하늘을 뒤로하고, ${r.currentCountryName}에서 다시 시작했다.` : null;
-    case 'flee':
-      return r.currentCountry && r.currentCountry !== r.birthCountry ? `살던 집을 두고 ${ro(r.currentCountryName)}. 다시 돌아가지 못했다.` : '살던 집을 두고 길을 떠났다.';
+    case 'fly': {
+      const to = r.currentCountryName || r.currentCountry;
+      const from = r.countryName || r.birthCountry;
+      return r.currentCountry && r.currentCountry !== r.birthCountry && to ? `${from}의 하늘을 뒤로하고, ${to}에서 다시 시작했다.` : null;
+    }
+    case 'flee': {
+      const to = r.currentCountryName || r.currentCountry;
+      return r.currentCountry && r.currentCountry !== r.birthCountry && to ? `살던 집을 두고 ${ro(to)}. 다시 돌아가지 못했다.` : '살던 집을 두고 길을 떠났다.';
+    }
     case 'grad':
       if (m.arg === 'uni') return '배운 것이 평생의 밑천이 되었다.';
       return a <= 13 ? '책가방을 내려놓고 일할 나이가 되었다.' : '교복을 벗고 어른이 되었다.';
@@ -235,9 +251,9 @@ function subOf(ctx, r, m, raw) {
     case 'award': {
       const w = /\(\+([^)]*원)\)/.exec(raw || '');
       if (!w) return null;
-      const eok = /([\d.]+)억/.exec(w[1]);
+      const eok = /([\d.,]+)억/.exec(w[1]);
       const man = /([\d,]+)만/.exec(w[1]);
-      const v = (eok ? parseFloat(eok[1]) * 10000 : 0) + (man ? parseInt(man[1].replace(/,/g, ''), 10) : 0); // 만 원 단위
+      const v = (eok ? parseFloat(eok[1].replace(/,/g, '')) * 10000 : 0) + (man ? parseInt(man[1].replace(/,/g, ''), 10) : 0); // 만 원 단위
       return `약 ${w[1]}. ` + (v >= 10000 ? '하루아침에 삶이 달라졌다.' : v >= 1000 ? '뜻밖의 행운에 한참을 웃었다.' : '작은 행운이 찾아왔다.');
     }
     case 'date': { const w = /([가-힣]+(?: [가-힣]+)?), (\d+)세 ([^.]*?(?:남성|여성))/.exec(raw || ''); return w ? `${w[1]}, ${w[2]}세 ${w[3]}. 마음이 크게 흔들렸다.` : null; }
@@ -282,8 +298,10 @@ function pickMoments(events, deathAge, name, years = [], retAt = 999) {
     if (start) must.push(asMoment(start, null, 'work', 'cowork'));
     else { // 시작 기록이 없으면 그 일을 처음 한 해
       const y0 = (years || []).filter((y) => (y.jobName || '').startsWith(job.name)).sort((x, y) => x.age - y.age)[0];
-      const idx = events.findIndex((e) => e.age >= y0.age);
-      must.push({ a: y0.age, t: `${job.name} 일을 하며 살았다.`, s: 99, place: 'work', scene: null, arg: 'cowork', idx: idx < 0 ? events.length : idx - 0.5 });
+      if (y0) {
+        const idx = events.findIndex((e) => e.age >= y0.age);
+        must.push({ a: y0.age, t: `${job.name} 일을 하며 살았다.`, s: 99, place: 'work', scene: null, arg: 'cowork', idx: idx < 0 ? events.length : idx - 0.5 });
+      }
     }
   }
   const wed = ev(/결혼식을 올렸/)[0];
@@ -624,7 +642,7 @@ function lastWords(r, ctx) {
   else if (D < 13) t = '조금만 더 놀고 싶었는데. 그래도 다들 고마웠어요.';
   else if (D < 30) t = '하고 싶은 게 아직 많았는데, 그래도 고마웠어요.';
   else if (prison) t = '늦었지만, 다시 살아 볼 수 있어서 다행이었다.';
-  else if (moved) t = `떠나온 ${r.countryName}의 하늘도, ${r.currentCountryName}의 하늘도 다 내 하늘이었다.`;
+  else if (moved) t = `떠나온 ${r.countryName || r.birthCountry}의 하늘도, ${r.currentCountryName || r.currentCountry}의 하늘도 다 내 하늘이었다.`;
   else if (kids >= 2) t = '아이들아, 너희 덕분에 참 따뜻한 삶이었다.';
   else if (kids === 1) t = '네가 태어난 날이 내 삶에서 가장 좋은 날이었다.';
   else if (wed) t = '당신과 함께여서, 긴 세월이 짧았어요.';

@@ -1175,7 +1175,10 @@ function housePop(prevKind, prevTier, h) {
   return null;
 }
 
-function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others = [], costume, family = [], house = { tier: 3, kind: 'parents' }, vehicle = null, industry = null, pet = null, happiness = null, onMove }) {
+function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = true, caption, myMessage, others: othersProp, costume, family: familyProp, house: houseProp, vehicle = null, industry = null, pet = null, happiness = null, onMove }) {
+  const house = houseProp || { tier: 3, kind: 'parents' };
+  const family = Array.isArray(familyProp) ? familyProp : [];
+  const others = Array.isArray(othersProp) ? othersProp : [];
   const info = COUNTRIES[countryCode] || ['', 'EAST'];
   const flagCode = info[0];
   const t = THEMES[info[1]];
@@ -1206,6 +1209,14 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
   const awayRef = useRef(away); // 방향키 처리(처음 한 번만 등록)에서도 지금 값을 읽게 ref 로
   useEffect(() => {
     awayRef.current = away;
+    // 교도소·군 부대 상태로 전환되면 다른 장소에 머물러 있던 화면을 즉시 home으로 맞춤
+    if (away && sceneRef.current !== idxOf('home')) {
+      const h = idxOf('home');
+      sceneRef.current = h;
+      target.current = { scene: h, x: DOOR_X };
+      setScene(h);
+      setWalking(false);
+    }
   }, [away]);
 
   const go = (sc, gx) => {
@@ -1272,6 +1283,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
     const held = { key: null };
     const down = (e) => {
       if ((e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') || typing(document.activeElement) || e.altKey || e.metaKey || e.ctrlKey) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
       e.preventDefault();
       if (held.key === e.key) return; // 꾹 누르는 중 반복 입력은 무시
       held.key = e.key;
@@ -1295,6 +1307,7 @@ function VillageScene({ countryCode, age, gender = 'M', place = 'home', urban = 
   const onPointerDown = (e) => {
     if (e.button !== 0 || !boxRef.current) return;
     const rect = boxRef.current.getBoundingClientRect();
+    if (rect.width <= 0) return;
     const px = ((e.clientX - rect.left) / rect.width) * 100;
     const sc = sceneRef.current;
     if (px > 93 && sc < PLACES.length - 1) go(sc + 1, 18);

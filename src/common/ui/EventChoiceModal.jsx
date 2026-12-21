@@ -18,7 +18,7 @@
 // 꼭 골라야 하는 창이라 바깥을 눌러도 안 닫혀요. 고르는 중(busy)에는 버튼이 잠겨요.
 // 엔진 선택지(C06-4, eventType 'SMALL', 선택지 번호 음수)도 같은 창으로 띄우고, 머리말만 '작은 선택'으로 바꿔요.
 // 돈·신용이 모자라 고를 수 없는 선택지는 엔진이 아예 빼고 보내요 (남은 비용 정보만 costs 로 옴).
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import DecisionModal from './DecisionModal';
 import { autoWaitSec, autoPickOf } from './autoPick';
 import { ro } from '../../engine/play/lifeText';
@@ -98,28 +98,34 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
 
   // 자동 결정: 고를 것을 먼저 정해 표시하고, 읽을 시간만큼 기다린 뒤 넘어감
   //   반려동물 이름 짓기 단계(naming)에선 멈춤: 고른 '들인다' 대신 다른 선택지로 자동 결정되던 것 (11/30)
-  const autoOn = !!(open && event && auto && !stopped && !fate && naming == null);
+  const autoOn = !!(open && event && auto && !stopped && fate == null && naming == null);
   const autoPick = autoOn ? autoPickOf(fateCandidates(event.choices, costs), `${event.eventId}|${age}|${event.title}`) : null;
   const autoSec = autoWaitSec([event?.title, event?.logText, ...(event?.choices || []).map((c) => c.choiceText)], speed);
   const autoId = autoPick?.choiceId;
+  const extraOf = useCallback((id) => {
+    const ch = (event?.choices || []).find((c) => c.choiceId === id);
+    if (event?.eventId === 'ENG_WILL') return !/법에 맡긴다/.test(ch?.choiceText || '') ? (willRef.current.trim() || undefined) : undefined;
+    if (/^ENG_PET_(ADOPT|BEG)$/.test(event?.eventId || '') && /들인다|조른다|키운다/.test(ch?.choiceText || '')) return nameRef.current.trim() || undefined;
+    return undefined;
+  }, [event]);
   useEffect(() => {
     if (!autoOn || busy || autoId == null) return undefined;
     const t = setTimeout(() => {
-      if (chooseRef.current) chooseRef.current(autoId, (event?.eventId === 'ENG_WILL' ? willRef.current : nameRef.current) || undefined);
+      if (chooseRef.current) chooseRef.current(autoId, extraOf(autoId));
     }, autoSec * 1000);
     return () => clearTimeout(t);
-  }, [autoOn, busy, autoId, autoSec, event?.eventId]);
+  }, [autoOn, busy, autoId, autoSec, extraOf]);
 
   // 운이 고른 게 보이고 나서 결정
   useEffect(() => {
-    if (!fate) return undefined;
+    if (fate == null) return undefined;
     const t = setTimeout(() => {
       // 보낸 결정이 끝나면 운이 고른 표시를 풀어 둠: 성공하면 창이 닫히고,
       // 실패해서(409 등) 창이 그대로 남으면 다시 고를 수 있게
-      Promise.resolve(chooseRef.current && chooseRef.current(fate, (event?.eventId === 'ENG_WILL' ? willRef.current : nameRef.current) || undefined)).finally(() => setFate(null));
+      Promise.resolve(chooseRef.current && chooseRef.current(fate, extraOf(fate))).finally(() => setFate(null));
     }, FATE_MS);
     return () => clearTimeout(t);
-  }, [fate, event?.eventId]);
+  }, [fate, extraOf]);
 
   if (!open || !event) return null;
   const choices = event.choices || [];
@@ -131,7 +137,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
   const costOf = (c) => (costs || []).find((k) => k.choiceId === c.choiceId);
 
   const pick = (o) => {
-    if (fate) return;
+    if (fate != null) return;
     const c = o.choice;
     const k = costOf(c);
     if (k && !k.ok) return;
@@ -143,13 +149,13 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
       setNaming(c.choiceId);
       return;
     }
-    if (onChoose) onChoose(c.choiceId, askWill && !/법에 맡긴다/.test(c.choiceText || '') ? willWords : undefined);
+    if (onChoose) onChoose(c.choiceId, askWill && !/법에 맡긴다/.test(c.choiceText || '') ? (willWords.trim() || undefined) : undefined);
   };
 
   const meta = age != null ? `${age}세${year ? ' · ' + year + '년' : ''}` : undefined;
-  const locked = busy || !!fate;
+  const locked = busy || fate != null;
   let hint = '누르면 바로 결정되고, 되돌릴 수 없어요. 숫자 키로도 고를 수 있어요.';
-  if (fate) hint = '알아서 골랐어요. 곧 반영돼요.';
+  if (fate != null) hint = '알아서 골랐어요. 곧 반영돼요.';
   else if (auto && stopped) hint = '이번 창은 잠시 멈췄어요. 원하는 선택지를 눌러 주세요.';
 
   // 이름 짓기 단계: 고른 동물에게 이름을 지어 주고 결정
@@ -165,7 +171,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
           { key: 'back', title: '다시 고르기' },
         ]}
         onPick={(o) => {
-          if (o.key === 'back') { setNaming(null); return; }
+          if (o.key === 'back') { setNaming(null); setPetName(''); nameRef.current = ''; return; }
           if (onChoose) onChoose(naming, nm || undefined);
         }}
         busy={busy}
@@ -175,7 +181,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
             <span>이름</span>
             <input type="text" maxLength={12} value={petName} autoFocus placeholder="예: 초코, 보리"
               onChange={(e) => { setPetName(e.target.value); nameRef.current = e.target.value; }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !busy && onChoose) onChoose(naming, petName.trim() || undefined); }} />
+              onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent?.isComposing && !busy && onChoose) onChoose(naming, petName.trim() || undefined); }} />
           </label>
         )} />
     );
@@ -203,7 +209,7 @@ function EventChoiceModal({ open, event, onChoose, busy, age, year, showEffects 
         return {
           key: c.choiceId, choice: c, title: m ? m[1] : c.choiceText, sub, note, confirm,
           tag: fate === c.choiceId ? '자동 선택' : undefined,
-          disabled: !!(k && !k.ok) || (!!fate && fate !== c.choiceId),
+          disabled: !!(k && !k.ok) || (fate != null && fate !== c.choiceId),
           armed: armed === c.choiceId,
         };
       })}

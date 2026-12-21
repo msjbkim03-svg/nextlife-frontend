@@ -4,32 +4,40 @@
 
 const KRW = 720;
 
-// 금액 글자: 1억 이상 "1.2억 원", 1만 이상 "34만 원", 그 아래 "8,000원"
+// 금액 글자: 1억 이상 "1.2억 원", 1만 이상 "34만 원", 그 아래 "8,000원" (반올림 경계에서 10,000원·10,000만 원이 나오지 않게 보정)
 export const wonStr = (won) => {
-  const v = Math.abs(won || 0);
+  const n = Number(won);
+  const v = Number.isFinite(n) ? Math.abs(n) : 0;
   if (v >= 1e8) {
     const e = v / 1e8;
     return (e >= 10 ? Math.round(e).toLocaleString() : String(Math.round(e * 10) / 10)) + '억 원';
   }
-  if (v >= 1e4) return Math.round(v / 1e4).toLocaleString() + '만 원';
-  return (Math.round(v / 100) * 100).toLocaleString() + '원';
+  if (v >= 1e4) {
+    const m = Math.round(v / 1e4);
+    if (m >= 1e4) return '1억 원';
+    return m.toLocaleString() + '만 원';
+  }
+  const r = Math.round(v / 100) * 100;
+  if (r >= 1e4) return '1만 원';
+  return r.toLocaleString() + '원';
 };
 
-// 달러 → 한국 체감 ("34만 원"), sign 이면 +/− 붙임
+// 달러 → 한국 체감 ("34만 원"), sign 이면 +/− 붙임 (반올림 결과가 0원이면 −0원 방지)
 export const won = (usd, k, sign = false) => {
-  if (usd == null) return '—';
-  const w = usd * (k || KRW);
+  if (usd == null || !Number.isFinite(Number(usd))) return '—';
+  const w = Number(usd) * (k || KRW);
   const s = wonStr(w);
-  if (sign) return (w < 0 ? '−' : '+') + s;
-  return w < 0 ? '−' + s : s;
+  const isZero = s === '0원';
+  if (sign) return (isZero ? '' : w < 0 ? '−' : '+') + s;
+  return !isZero && w < 0 ? '−' + s : s;
 };
 
 // 달러 → 구매력 달러 ("$8,200"), 화면에는 '국제 비교 $8,200' 으로 씀
 //   PPP(구매력 평가) 달러: 나라마다 다른 물가를 맞춰서 나라끼리 견줄 수 있게 한 달러 (세계은행이 쓰는 국제 비교 단위)
 export const PPP_TIP = '구매력 기준 달러예요. 나라마다 다른 물가를 맞춰 비교할 수 있게 환산한 단위이며, 화면의 원화는 이 값에 720원을 곱해 보여 줘요.';
 export const ppp = (usd, k) => {
-  if (usd == null) return '—';
-  const p = Math.round((usd * (k || KRW)) / KRW);
+  if (usd == null || !Number.isFinite(Number(usd))) return '—';
+  const p = Math.round((Number(usd) * (k || KRW)) / KRW) || 0;
   return (p < 0 ? '−' : '') + '$' + Math.abs(p).toLocaleString();
 };
 
@@ -64,7 +72,8 @@ export const traitLine = (t) => {
 
 // 기록 줄 안의 돈 표시를 색으로 나누기: 들어온 돈(+) 초록 · 나간 돈(−)·대출·이자 빨강
 //   [{ t: '글자', k: 'pos' | 'neg' | '' }] 로 돌려줌 (PlayPage 가 span 으로 그림)
-const MONEY = /([+−-]\s?\d[\d.,]*(?:억|만)?\s?원)|((?:대출|이자 약)\s\d[\d.,]*(?:억|만)?\s?원)/g;
+//   숫자 뒤 하이픈 범위("500-1,000만 원")는 지출로 오인하지 않도록 앞 경계를 확인
+const MONEY = /(?<![\d.])([+−-]\s?\d[\d.,]*(?:억|만)?\s?원)|((?:대출|이자 약)\s\d[\d.,]*(?:억|만)?\s?원)/g;
 export const splitMoney = (text) => {
   const s = String(text ?? '');
   const out = [];
@@ -80,9 +89,10 @@ export const splitMoney = (text) => {
 
 // 순위 글자: 0.5 이상 "상위 N%", 아래면 "하위 N%"
 export const rankStr = (p) => {
-  if (p == null) return null;
-  if (p >= 0.5) return '상위 ' + Math.max(1, Math.round((1 - p) * 100)) + '%';
-  return '하위 ' + Math.max(1, Math.round(p * 100)) + '%';
+  if (p == null || !Number.isFinite(Number(p))) return null;
+  const v = Number(p);
+  if (v >= 0.5) return '상위 ' + Math.max(1, Math.round((1 - v) * 100)) + '%';
+  return '하위 ' + Math.max(1, Math.round(v * 100)) + '%';
 };
 
 // ───────── 인생 기록 색 ─────────
@@ -101,15 +111,15 @@ export const rankStr = (p) => {
 const GAIN = /(당첨|물려받았|물려주셨|크게 올라|뛰었다|불었다|크게 자리를 잡|더 큰 자리|합격했|장학금|갚아 주셨|보태 주셨|보내 주시기로|다시 기운을 차렸|복권 번호가 하나씩 맞|장학생)/;
 // 날마다의 작은 탈 (빨강까지는 아님)
 const MINOR = /(감기|몸살|독감|치과|무릎이 까|넘어져|열이 올라)/;
-const BAD = /(세상을 떠|숨을 거|사망|잃었|잃은|다쳤|부상|사고|병에 걸|앓|입원|수술|실직|해고|그만두었|중퇴|빚 걱정|빚이 불|빚을 내|빚을 졌|이혼|헤어졌|전쟁|피란|기근|굶|가뭄|홍수|지진|폭격|체포|감옥|파산|망했|형편이 어려워졌|사업이 기울어|살림이 빠듯해졌|살림이 어려워졌|사기|도둑|불이 나|아팠|열병|설사|폐렴|결핵|말라리아|사라졌|대신 갚았|손해|폭락|떨어졌다\.|끝내 떠났|돌려받지 못했|실려 갔|일상을 멈춰|약봉지|책상을 비웠|연애가 끝났|불길)/;
+const BAD = /(세상을 떠|숨을 거|사망|잃었|잃은|다쳤|부상|(?:교통|추락|산업|공사|차량|작업|안전)사고|사고(?:가|를|로|에|의|당| 때문| 후| 뒤)|병에 걸|앓|입원|수술|실직|해고|그만두었|중퇴|빚 걱정|빚이 불|빚을 내|빚을 졌|이혼|헤어졌|전쟁|피란|기근|굶|가뭄|홍수|지진|폭격|체포|감옥|파산|망했|형편이 어려워졌|사업이 기울어|살림이 빠듯해졌|살림이 어려워졌|사기(?:를|에|당|꾼| 피해)|도둑|불이 나|아팠|열병|설사|폐렴|결핵|말라리아|사라졌|대신 갚았|손해|폭락|(?:시험|면접|대학|입시|선발|성적|집값|주가|소득|체력|기분|매출)[^.]{0,12}떨어졌다\.|끝내 떠났|돌려받지 못했|실려 갔|일상을 멈춰|약봉지|책상을 비웠|연애가 끝났|불길)/;
 const MS = /(태어났|입학|진학|졸업|결혼|첫째|둘째|셋째|아이가 생|아이를 낳|일을 시작|이 되었다|취업|승진|은퇴|이사|이민|처음으로|첫 월급|집을 샀|집을 마련|문을 열|태어난|품에 안겼|일터에 작별|사원증을 반납|집을 계약|평생을 약속|하객)/;
 // 큰 마디 (결혼·출산·졸업·첫 일·내 집·은퇴·이민) - 나머지 MS 는 작은 마디
 const MS_BIG = /(태어났|졸업|결혼|첫째|둘째|셋째|아이가 생|아이를 낳|일을 시작|취업|승진|은퇴|이민|집을 샀|집을 마련|문을 열|태어난|품에 안겼|일터에 작별|사원증을 반납|집을 계약|평생을 약속|하객)/;
 // 크게 흔들린 일 - 나머지 BAD 는 작은 손해·실패 (woe)
-const BAD_BIG = /(사고|병에 걸|입원|수술|실직|해고|이혼|전쟁|피란|기근|굶|폭격|체포|감옥|파산|망했|빚이 불|빚을 졌|대신 갚았|폭락|결핵|말라리아|폐렴|열병|불이 나|홍수|지진|끝내 떠났|실려 갔|일상을 멈춰|불길)/;
+const BAD_BIG = /((?:교통|추락|산업|공사|차량|작업|안전)사고|사고(?:가|를|로|에|의|당| 때문| 후| 뒤)|병에 걸|입원|수술|실직|해고|이혼|전쟁|피란|기근|굶|폭격|체포|감옥|파산|망했|빚이 불|빚을 졌|대신 갚았|폭락|결핵|말라리아|폐렴|열병|불이 나|홍수|지진|끝내 떠났|실려 갔|일상을 멈춰|불길)/;
 const NOTE = /(같은 해 .*태어난 .*살아 있다|또래 가운데|^“)/; // 마지막: 잠시 멈춤에 적은 한 줄 (따옴표)
-// loss: 가까운 사람을 잃음 (굵게 + ✿)
-const LOSS = /(아버지|어머니|부모님|아빠|엄마|남편|아내|배우자|아이|아들|딸|자녀|형|누나|언니|오빠|동생|형제|할머니|할아버지|친구|손주).{0,12}(세상을 떠|돌아가|잃었|떠나보냈|숨을 거|눈을 감으|돌아오지 못하|나오지 못하|먼저 보냈|배웅했|영정)/;
+// loss: 가까운 사람을 잃음 (굵게 + ✿) - '집으로 돌아갔다', '형편이 어려워 돈을 잃었다', 단순 '배웅했다' 오매칭 제외
+const LOSS = /(아버지|어머니|부모님|아빠|엄마|남편|아내|배우자|아이|아들|딸|자녀|(?<![가-힣])(?:큰|작은)?형(?:이|은|을|님|과|와|도|의|만)?(?![가-힣])|누나|언니|오빠|동생|형제|할머니|할아버지|친구|손주).{0,12}(세상을 떠|돌아가(?:셨|시|신|고 말)|(?<!(?:돈|재산|일자리|직장|집|땅|가게|사업|건강|시력|기억|직업|신뢰|기회|일)[을를] )잃었|떠나보냈|숨을 거|눈을 감으|돌아오지 못하|나오지 못하|먼저 보냈|(?:마지막|끝내).{0,6}배웅했|영정)/;
 // warm: 따뜻한 일 (나이 옆 금색 점)
 const WARM = /(살림이 한결 펴졌|살림이 펴졌|형편이 넉넉해졌|기뻐|기쁨|웃었|웃음|따뜻|고마|화해|사랑|설레|위로|축하|안아|자랑스|행복했|이야기꽃|정을 나|함께 보냈|함께 웃|도와주었|나눴다)/;
 // 엔진 전쟁 소식(eventId 없음)은 새로고침하면 서버 표시가 없어서 문장 모양으로 찾음 (warYear 의 시작·이어짐 문장)
@@ -196,35 +206,40 @@ export const commute = (life, year) => {
   return urban ? '동네와 시장 · 걸어서' : '마을 안 · 걸어서';
 };
 
-// 조사 은/는 · 을/를 · 이/가 · (으)로 (받침에 맞춰 자동 붙임)
+// 조사 은/는 · 을/를 · 이/가 · (으)로 (받침에 맞춰 자동 붙임, 끝 따옴표·괄호 무시 및 빈 값 방어)
+const trimTrail = (word) => String(word ?? '').replace(/[\s'"’”)]+$/, '');
 export const eun = (word) => {
-  const w = String(word ?? '').replace(/[\s'"’)]+$/, '');
+  if (word == null || word === '') return '';
+  const w = trimTrail(word);
   const c = w.charCodeAt(w.length - 1);
-  if (!(c >= 0xac00 && c <= 0xd7a3)) return (word ?? '') + '은(는)';
-  return word + ((c - 0xac00) % 28 ? '은' : '는');
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '은(는)';
+  return String(word) + ((c - 0xac00) % 28 ? '은' : '는');
 };
 
 export const eul = (word) => {
-  const w = String(word ?? '').replace(/[\s'"’)]+$/, '');
+  if (word == null || word === '') return '';
+  const w = trimTrail(word);
   const c = w.charCodeAt(w.length - 1);
-  if (!(c >= 0xac00 && c <= 0xd7a3)) return (word ?? '') + '을(를)';
-  return word + ((c - 0xac00) % 28 ? '을' : '를');
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '을(를)';
+  return String(word) + ((c - 0xac00) % 28 ? '을' : '를');
 };
 
 // 이/가 조사 (받침 있으면 '이')
 export const iga = (word) => {
-  const w = String(word ?? '');
+  if (word == null || word === '') return '';
+  const w = trimTrail(word);
   const c = w.charCodeAt(w.length - 1);
-  if (!(c >= 0xac00 && c <= 0xd7a3)) return w + '이(가)';
-  return w + ((c - 0xac00) % 28 ? '이' : '가');
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '이(가)';
+  return String(word) + ((c - 0xac00) % 28 ? '이' : '가');
 };
 
 export const ro = (word) => {
-  const w = String(word ?? '').replace(/[\s'"’)]+$/, '');
+  if (word == null || word === '') return '';
+  const w = trimTrail(word);
   const c = w.charCodeAt(w.length - 1);
-  if (!(c >= 0xac00 && c <= 0xd7a3)) return (word ?? '') + '로'; // 값이 비면 'null로'가 나오던 것 (11/30)
+  if (!(c >= 0xac00 && c <= 0xd7a3)) return String(word) + '로';
   const jong = (c - 0xac00) % 28;
-  return word + (jong === 0 || jong === 8 ? '로' : '으로');
+  return String(word) + (jong === 0 || jong === 8 ? '로' : '으로');
 };
 
 // 당시 국가명 한 마디 (11/26 점검: '베트남 (당시 베트남 (남북 분단기))'처럼 괄호가 겹쳐 나왔음)

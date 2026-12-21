@@ -115,10 +115,10 @@ export function ownsOf(life) {
   return (life?.owns || '').split(',').map((s) => s.trim()).filter(Boolean);
 }
 
-// 소득 위치 0~1 → 1~5단계 (없으면 null)
+// 소득 위치 0~1 → 1~5단계 (없거나 NaN이면 null)
 function rankTier(rank) {
-  if (rank == null) return null;
-  return Math.min(5, Math.max(1, Math.floor(rank * 5) + 1));
+  if (rank == null || !Number.isFinite(Number(rank))) return null;
+  return Math.min(5, Math.max(1, Math.floor(Number(rank) * 5) + 1));
 }
 
 // 우리 집 단계 tier 1(흙수저)~5(다이아수저) + 종류 kind
@@ -152,12 +152,14 @@ function inBarracks(life) {
 }
 
 // 반려동물: owns 의 'PET-종류-이름-들인나이-수명' (엔진 C06) → { kind: 'd' 강아지 | 'c' 고양이, name }
-//   강아지·고양이만 그림 (햄스터·물고기 같은 작은 동물은 null), 없으면 null
+//   작은 동물 토큰(PET-h 등)이 앞에 있어도 강아지·고양이 토큰을 우선 찾음 (하이픈 이름 포함 방어)
 export function petOf(life) {
-  const tok = ownsOf(life).find((s) => s.startsWith('PET-')); // find: 'PET-' 로 시작하는 첫 번째 것
+  const tok = ownsOf(life).find((s) => /^PET-[dc]-/.test(s));
   if (!tok) return null;
-  const [, kind, name] = tok.split('-');
-  return kind === 'd' || kind === 'c' ? { kind, name } : null;
+  const parts = tok.split('-');
+  const kind = parts[1];
+  const name = parts.length >= 5 ? parts.slice(2, -2).join('-') : parts[2];
+  return { kind, name };
 }
 
 // 집 앞에 세울 탈것: 가진 것 중 가장 좋은 것 하나 (자동차 > 오토바이 > 자전거, 없으면 null)
@@ -173,22 +175,23 @@ export function vehicleOf(life) {
 const SIB_RE = /(형|오빠|누나|언니|남동생|여동생) (\d+)세/g;
 const SIB_LABEL = { 형: ['형', 'M'], 오빠: ['오빠', 'M'], 누나: ['누나', 'F'], 언니: ['언니', 'F'], 남동생: ['동생', 'M'], 여동생: ['동생', 'F'] };
 export function homeFamily(life, house = houseOf(life)) {
+  if (!life) return [];
   const out = [];
   const age = life.currentAge;
   const fam = life.family || [];
   if (house.kind === 'prison' || house.kind === 'barracks') return []; // 교도소·군 부대엔 가족 없음
   const withParents = house.kind === 'parents';
   let kid = 0;
+  let sib = 0;
   fam.forEach((m) => {
     if (!m.alive) return;
     if (m.role === '어머니') { if (withParents) out.push({ id: 'mom', label: '엄마', gender: 'F', age: m.age }); }
     else if (m.role === '아버지') { if (withParents) out.push({ id: 'dad', label: '아빠', gender: 'M', age: m.age }); }
-    else if (m.role === '형제자매' && age < 20 && (m.info || m.job)) {
-      let k = 0;
+    else if (m.role === '형제자매' && withParents && age < 20 && (m.info || m.job)) {
       for (const [, w, n] of (m.info || m.job).matchAll(SIB_RE)) {
         const sa = Number(n);
-        if (sa < 25) out.push({ id: 'sib' + k, label: SIB_LABEL[w][0], gender: SIB_LABEL[w][1], age: sa });
-        k += 1;
+        if (sa < 25) out.push({ id: 'sib' + sib, label: SIB_LABEL[w][0], gender: SIB_LABEL[w][1], age: sa });
+        sib += 1;
       }
     } else if (m.role === '배우자' && m.name) {
       out.push({ id: 'spouse', name: m.name, label: life.gender === 'M' ? '아내' : '남편', gender: life.gender === 'M' ? 'F' : 'M', age: m.age });

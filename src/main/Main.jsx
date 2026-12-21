@@ -186,7 +186,8 @@ function Main() {
           <b>{current?.name}</b>({current?.currentAge}세)의 삶이 아직 진행 중이에요.<br />
           {askDecade}년대에 새로 태어나면 지금 인생은 <b>포기</b>되고, 다시 이어서 할 수 없어요.
         </p>
-        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+          <Button type="ghost" onClick={() => setAskDecade(null)}>취소</Button>
           <Button onClick={() => navigate('/play')}>이어서 살기</Button>
           <Button type="danger" onClick={() => startBirth(askDecade)}>포기하고 새로 태어나기</Button>
         </div>

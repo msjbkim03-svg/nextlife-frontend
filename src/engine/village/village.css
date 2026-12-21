@@ -76,13 +76,13 @@
   pointer-events: none;
 }
 .v-place-name b { font-size: 14px; color: var(--ink); }
-/* 교도소·군 부대: 이동 불가 안내 (우리 집 이름표 바로 아래) */
+/* 교도소·군 부대: 이동 불가 안내 (장소 이름표 바로 아래 하늘 영역 — 캐릭터·이름표 가리지 않음) */
 .v-lock {
-  position: absolute; right: 2.5%; top: 5%;
-  padding: 4px 10px; border-radius: 999px; line-height: 20px; /* 우리 집 이름표와 같은 높이(30px) → 가운데 맞춤 */
+  position: absolute; left: 50%; top: calc(5% + 34px); transform: translateX(-50%);
+  padding: 3px 11px; border-radius: 999px; line-height: 20px;
   background: var(--chip-bg); border: 1px solid var(--line-strong);
   font-size: 11px; color: var(--ink-sub); white-space: nowrap;
-  pointer-events: none;
+  pointer-events: none; z-index: 6;
 }
 .v-caption {
   position: absolute; left: 2.5%; top: 5%;
@@ -97,13 +97,13 @@
   pointer-events: none;
 }
 .v-caption img { width: 18px; border-radius: 2px; }
-/* 집이 바뀌었을 때 알림 (장소 이름표 아래, 3초 뒤 사라짐) */
+/* 집이 바뀌었을 때 알림 (장소 이름표 아래 여백 확보, 3초 뒤 사라짐) */
 .v-house-pop {
-  position: absolute; left: 50%; top: 15%; transform: translateX(-50%);
+  position: absolute; left: 50%; top: 22%; transform: translateX(-50%);
   padding: 4px 12px; border-radius: 999px; line-height: 20px;
   background: var(--chip-bg); border: 1px solid var(--line-strong);
   font-size: 12px; color: var(--ink); white-space: nowrap;
-  pointer-events: none;
+  pointer-events: none; z-index: 6;
   animation: v-house-pop 3s ease forwards;
 }
 @keyframes v-house-pop {
@@ -164,7 +164,7 @@
 @keyframes v-stride-b { 0% { translate: -1px 0; } 25% { translate: 0 -1px; } 50% { translate: 1px 0; } 75% { translate: 0 0; } }
 @keyframes v-arm-a { 0% { translate: 1px 0; } 25% { translate: 0 0; } }
 @keyframes v-arm-b { 0% { translate: 0 0; } 50% { translate: -1px 0; } 75% { translate: 0 0; } }
-.me { z-index: 6; }
+.v-person.me { z-index: 6; }
 
 /* 우리 집 가족: 집 앞을 천천히 왔다 갔다 */
 .v-person.fam { z-index: 4; }
@@ -243,8 +243,12 @@
 .v-bubble.mine::after { border-top-color: var(--primary); }
 
 @media (max-width: 640px) {
+  .village { min-height: 150px; }
   .v-caption { display: none; }
   .v-edge { font-size: 11px; padding: 3px 8px; }
+  .v-place-name { padding: 3px 10px; font-size: 11px; }
+  .v-place-name b { font-size: 12.5px; }
+  .v-lock { top: calc(5% + 28px); font-size: 10.5px; padding: 2px 9px; }
 }
 
 /* 집 앞에 세워 둔 코스튬 탈것 (Figure ParkedRide) - 발밑 기준을 사람과 같게, 사람보다 뒤 */
