@@ -116,7 +116,7 @@ function MemorialRoomPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lifeId]);
 
-  // 다른 사람이 꽃을 남기거나 회수하면 실시간으로 꽃 수가 바뀜 (웹소켓)
+  // 다른 사람이 꽃을 남기면 실시간으로 꽃 수가 바뀜 (웹소켓)
   useMemorialLive(lifeId, setRoom, setGivers);
 
   // 카카오 SDK · 공유 배너 미리 준비

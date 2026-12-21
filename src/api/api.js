@@ -156,6 +156,14 @@ export const logout = async () => {
 // → 이미 만료됐으면 먼저 Refresh 로 새로 받아서 붙임 (만료된 토큰을 보내면 서버가 비회원으로 보기 때문)
 // → 새로 받기도 실패하면(14일 지남·비밀번호 변경·탈퇴) 로그인 정보를 지우고, 회원 전용 요청이면 로그인 화면으로
 client.interceptors.request.use(async (config) => {
+  // guestToken(비회원 인생 열쇠)은 주소 뒤(?guestToken=)에 붙이지 않고 X-Guest-Token 헤더로 보냄 (12/18)
+  // → 서버 접속 기록·브라우저 방문 기록에 열쇠가 남지 않음 (서버의 GuestTokenHeaderFilter 가 다시 꺼내 씀)
+  const guestToken = config.params?.guestToken;
+  if (typeof guestToken === 'string' && guestToken) {
+    config.params = { ...config.params };
+    delete config.params.guestToken;
+    config.headers['X-Guest-Token'] = guestToken;
+  }
   if (isAuthFree(config.url)) return config;
   let token = localStorage.getItem('token');
   if (token && isExpired(token)) {
@@ -204,5 +212,34 @@ client.interceptors.response.use(
     return Promise.reject(err);
   }
 );
+
+// ---------- 접속 표시 (관리자 회원 관리의 온라인·오프라인) ----------
+// 로그인 중이고 이 화면을 보고 있으면 30초마다 서버에 "있어요"를 보냄 → 서버는 90초 동안 온라인으로 표시
+// 다른 탭으로 가거나 창을 내리면 안 보냄 → 90초 뒤 저절로 오프라인
+// 창을 닫거나 새로고침하면(pagehide) sendBeacon 으로 "나가요"를 보냄 → 바로 오프라인
+//   sendBeacon: 페이지가 닫혀도 브라우저가 끝까지 보내 줌 (헤더는 못 붙여서 토큰을 본문 글자로 보냄)
+// ※ axios(client) 대신 fetch 를 씀 → 실패해도 로그인 화면으로 튕기지 않게
+const sendPing = async () => {
+  if (document.visibilityState !== 'visible' || !localStorage.getItem('token')) return;
+  const token = await getFreshToken();
+  if (!token) return;
+  fetch(`${BASE_URL}/api/presence/ping`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  }).catch(() => {});
+};
+
+sendPing();
+setInterval(sendPing, 30000);
+document.addEventListener('visibilitychange', sendPing);
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) sendPing(); // 뒤로 가기로 다시 열린 화면
+});
+window.addEventListener('pagehide', () => {
+  const token = localStorage.getItem('token');
+  if (token && navigator.sendBeacon) {
+    navigator.sendBeacon(`${BASE_URL}/api/presence/offline`, token);
+  }
+});
 
 export default client;

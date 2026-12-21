@@ -2,9 +2,9 @@ import { useEffect } from "react";
 import { Client } from "@stomp/stompjs";
 
 // 인생 전시회 꽃 알림 실시간 듣기 (웹소켓, 채팅과 같은 서버 주소 /ws)
-//   듣기 /topic/memorial/{인생 번호} → { lifeId, tributeCount, action: "give" | "take", giver }
+//   듣기 /topic/memorial/{인생 번호} → { lifeId, tributeCount, action: "give", giver }
 //     giver = 꽃 준 사람이 지금 하고 있는 인생의 캐릭터 모습 { gender, age, hair, top, hat } (없으면 null)
-//   누가(나든 다른 사람이든) 꽃을 남기거나 회수하면 서버가 바로 보내 줌
+//   누가(나든 다른 사람이든) 꽃을 남기면 서버가 바로 보내 줌
 //   → room.tributeCount 만 새 숫자로 바꿈 → 꽃밭(MemorialGarden)이 숫자 차이를 보고 방문객 애니메이션을 보여 줌
 // 컴퓨터 생각 순서
 //   1. 전시 화면이 열리면 웹소켓 연결 (끊기면 3초 뒤 다시 연결)

@@ -32,6 +32,18 @@ const myIdOf = (token) => {
   }
 };
 
+// 비회원 번호 = 서버(ChatService.guestIdOf)와 똑같이 guestToken 으로 계산 (12/18)
+//   서버가 이 번호로 명단에 넣으므로, 화면도 같은 번호여야 "명단 속 나"를 찾음
+//   계산: 자바 String.hashCode 와 같은 방법 → 0 ~ 999,999,999 로 줄이고 → -1 ~ -1,000,000,000
+const guestIdOf = (guestToken) => {
+  if (!guestToken) return null;
+  let h = 0;
+  for (let i = 0; i < guestToken.length; i++) {
+    h = (Math.imul(31, h) + guestToken.charCodeAt(i)) | 0;
+  }
+  return -1 - (((h % 1000000000) + 1000000000) % 1000000000);
+};
+
 const xOf = (id) => 15 + ((id * 37) % 70);
 
 function useChat(countryCode, me) {
@@ -47,11 +59,11 @@ function useChat(countryCode, me) {
   const lastMove = useRef({ at: 0, walking: false });
 
   const location = useLocation();
-  const [guestId] = useState(()=> -1 - Math.floor(Math.random() * 1000000000));
+  const [tempId] = useState(()=> -1 - Math.floor(Math.random() * 1000000000)); // guestToken 이 없을 때만 (서버가 입장을 거절함)
   // 인게임 로그인 팝업(AuthModal)으로 로그인해 주소(location)가 돌아올 때도 토큰을 즉시 다시 읽음
   const token = localStorage.getItem("token");
   void location.key;
-  const myId = token ? myIdOf(token) : guestId;
+  const myId = token ? myIdOf(token) : (guestIdOf(localStorage.getItem("guestToken")) ?? tempId);
   const clientIdRef = useRef("");
 
   useEffect(() => {
@@ -109,7 +121,7 @@ function useChat(countryCode, me) {
           stomp.publish({ destination: `/app/chat/${countryCode}/leave`, body: "{}" });
         } catch { /* 무시 */ }
       }
-      // 백엔드(80포트)로 언로드 시에도 전달되도록 keepalive fetch 사용 (CORS allowedOrigins("*")와 호환)
+      // 페이지가 닫혀도 백엔드로 전달되도록 keepalive fetch 사용 (CORS 허용 주소 목록에 있는 화면에서만)
       try {
         fetch(`${API_BASE}/api/chat/${countryCode}/leave`, {
           method: "POST",
