@@ -54,7 +54,7 @@ const RULES = [
   [/피란|난민/, 9, null, 'flee'],
   [/이민|새 나라|(?:새 나라|외국|해외|이민).{0,12}정착|^\d{4}년, [^.]{1,30}?(?<!(?:도시|시골|고향|군대|여행|유학|출장|집|학교|일터|바다|바닷가|하늘나라|저세상))(?:으로|(?<!으)로) 떠났다\.|나라로 건너갔/, 9, null, 'fly'], // 엔진 이민 문장만 매칭 (국내 이동·단순 정착 제외)
   [/세상을 떠|떠나보/, 7, 'home', 'loss'], // 떠나보내며 · 떠나보냈다 · 세상을 떠났다/떠나셨다
-  [/교도소|체포|수감/, 7, null, 'prison'],
+  [/교도소|수감|감옥에|체포(?:됐|되었|돼|당해|당했|되어|를 당)/, 7, null, 'prison'],
   [/이혼했|^(?![^.]*연인)[^.]*각자의 길을 가기로/, 7, null, 'rain'], // 이혼만: 부부의 '각자의 길' (연인과 헤어짐 '연인과 각자의 길'은 뺌, 11/25 동현님)
   [/대학교?에 (입학|합격)|대학원/, 7, 'univ', 'grad', 'uni'],
   [/입학했다/, 6, 'school', 'school'],
@@ -112,6 +112,8 @@ function scoreOf(e) {
   if (scene === 'party' && /은퇴하지 않|더 일하기로|다시 고용|계약직으로/.test(t)) return { s: 0, place: null, scene: null }; // 은퇴를 미룬 줄 (자막 '손을 내려놓았다'와 어긋남)
   if (scene === 'home' && /실패|손해|날렸|잃었|사기/.test(t)) return { s: 0, place: null, scene: null }; // 집을 샀지만 투자에 실패한 줄은 내 집 마련 축하 장면이 아님 (11/25 점검)
   if (scene === 'fly' && HIST_ID.test(e.eventId || '')) scene = 'flee'; // 역사 사건(전쟁 · 분쟁)으로 나라를 떠남 = 피란
+  // 역사 사건 설명 속 '야당 인사 체포'·'시위대 체포' 등이 본인 감방(prison)으로 오매칭되는 것 방지
+  if (scene === 'prison' && HIST_ID.test(e.eventId || '') && !/교도소|수감|감옥에/.test(t)) { best = 0; scene = null; place = null; }
   // 역사 사건: 그해 집에서 소식을 듣는 장면 (내 큰일이 있으면 내 일이 먼저)
   if (e.eventId && HIST_ID.test(e.eventId) && best < 3.5) { best = 3.5; scene = 'news'; place = 'home'; }
   if (e.eventId) best += 2;
