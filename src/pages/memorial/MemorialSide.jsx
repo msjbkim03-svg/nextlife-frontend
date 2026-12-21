@@ -55,6 +55,9 @@ function MemorialSide({ room, film, works = [], farewell = null, givers, onStory
   const [openError, setOpenError] = useState(""); // 전시 열기 실패 안내 (금칙어 등)
   const [busy, setBusy] = useState(false); // 서버 처리 중 (연속 클릭 막기)
   const look = lookOf(room, film); // 주인공 모습 (모르면 null → 그리지 않음, 12/21)
+  // 가장 빛나는 순간 후보: 그림 있는 작품(엔딩 영상 장면)만 (12/21)
+  //   영상 재료를 못 받았으면 글 작품뿐인데, 그 번호는 나중에 영상 장면 목록과 달라지므로 고르지 못하게 함
+  const pickable = works.some((w) => w.v) ? works : [];
 
   const run = async (action) => {
     if (busy) return;
@@ -285,7 +288,12 @@ function MemorialSide({ room, film, works = [], farewell = null, givers, onStory
             <p className={s.pickTitle}>
               가장 빛나는 순간 고르기 <small>전시를 연 뒤에는 바꿀 수 없어요</small>
             </p>
-            <MemorialFinalPicker works={works} farewell={farewell} value={finalWork} onChange={setFinalWork} disabled={busy} />
+            <MemorialFinalPicker works={pickable} farewell={farewell} value={finalWork} onChange={setFinalWork} disabled={busy} />
+            {pickable.length === 0 && (
+              <p className={s.pickNote}>
+                {film === null ? "작품을 불러오는 중이에요…" : "작품 그림을 불러오지 못해서 지금은 작별 장면만 고를 수 있어요."}
+              </p>
+            )}
             <div className={s.openRow}>
               <input
                 className="input"

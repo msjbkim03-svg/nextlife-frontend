@@ -157,6 +157,7 @@
   color: var(--ink-light);
 }
 .crumb a:hover { text-decoration: underline; }
+.crumb a { flex: none; white-space: nowrap; } /* 좁은 화면에서 '인생 전시회'가 두 줄로 쪼개지지 않게 (12/21) */
 .crumb b { font-family: var(--font-display); font-weight: 400; font-size: var(--fs-lg); color: var(--ink); }
 
 /* 엔딩 영상 장면 그림(FilmScene 캔버스)을 담는 칸 */
@@ -391,6 +392,7 @@
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0;
+  white-space: nowrap; /* "전시 준비 중"이 두 줄로 쪼개지지 않게 (12/21) */
 }
 .live {
   background: var(--primary-light);
@@ -888,7 +890,8 @@
 
 /* 마지막 작품 고르기 (MemorialFinalPicker, 12/21) — 작은 그림 카드가 가로로 줄지어 넘김 */
 .pickTitle { display: flex; align-items: baseline; gap: 8px; margin: var(--sp-2) 0 6px; font-weight: 700; }
-.pickTitle small { font-size: 12px; font-weight: 500; color: var(--ink-sub); }
+.pickTitle { flex-wrap: wrap; }
+.pickTitle small { font-size: 12px; font-weight: 500; color: var(--ink-sub); white-space: nowrap; }
 .pickNote { margin: 0; color: var(--ink-sub); font-size: 13.5px; }
 .pickGrid {
   display: grid;
@@ -1289,6 +1292,9 @@
 }
 .postFace { width: 40px; flex: none; box-shadow: 0 0 0 2px var(--panel), 0 0 0 3.5px var(--primary); }
 .postWho { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.35; }
+/* 이름 · 연도 줄: 좁은 화면에서도 한 줄 (넘치면 … ) (12/21) */
+.postWho b,
+.postWho span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .postWho b { font-size: var(--fs-md); color: var(--ink); }
 .postWho span { font-size: var(--fs-xs); color: var(--ink-light); }
 .postTag {
@@ -1301,6 +1307,8 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+  flex: none;
 }
 .postPic .scene { border-radius: 0; }
 .postBody { padding: 14px 18px 16px; }
@@ -1402,7 +1410,17 @@
   font-size: var(--fs-xs);
   color: var(--ink-light);
 }
-.postComments p { margin: 4px 0 0; word-break: keep-all; color: var(--ink); }
+/* 미리보기는 글마다 두 줄까지만 (긴 글은 … , 전체는 방명록 탭에서) (12/21) */
+.postComments p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  margin: 4px 0 0;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
 .postComments p b { margin-right: 6px; color: var(--ink-sub); }
 .postFoot {
   display: flex;
@@ -1454,7 +1472,7 @@
   flex-wrap: wrap;
   gap: 6px 8px;
 }
-.guestName { font-size: var(--fs-sm); color: var(--ink); }
+.guestName { min-width: 0; font-size: var(--fs-sm); color: var(--ink); overflow-wrap: anywhere; } /* 긴 닉네임도 칸 안에서 줄바꿈 (12/21) */
 .guestBadge {
   padding: 1px 7px;
   border-radius: 999px;
@@ -1475,6 +1493,7 @@
   line-height: 1.65;
   color: var(--ink);
   word-break: keep-all;
+  overflow-wrap: anywhere; /* 띄어쓰기 없는 아주 긴 글도 칸 밖으로 안 나가게 (12/21) */
 }
 .bubbleActs { display: flex; gap: 4px; flex: none; }
 .miniBtn {
@@ -1832,30 +1851,45 @@
 .exBig .exFrame { width: 176px; }
 .exBig .exInfo { flex: 1; justify-content: center; padding: var(--sp-4); }
 .exBig .exTitle { font-size: var(--fs-xl); }
-.pager { display: flex; justify-content: center; gap: var(--sp-1); margin-top: var(--sp-4); }
+.pager { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-1); margin-top: var(--sp-4); } /* 쪽이 많아도 줄바꿈 (12/21) */
 .guestList + .pager { margin-top: var(--sp-3); }
 
 /* ================= 좁은 화면 ================= */
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-4) var(--sp-4); }
-  .heroTitle { font-size: var(--fs-xxl); justify-content: center; }
+  .heroTitle { font-size: var(--fs-xxl); justify-content: center; overflow-wrap: anywhere; } /* 띄어쓰기 없이 아주 긴 이름도 화면 안에서 줄바꿈 (12/21) */
   .eyebrow, .heroCtas, .heroChips { justify-content: center; }
   .flowerGarden { margin-left: auto; margin-right: auto; }
+  /* 오른쪽 칸을 화면 폭에 딱 맞춤 (12/21) — 안 그러면 '가장 빛나는 순간 고르기' 카드 줄 길이만큼 칸이 늘어나 화면 밖으로 밀림 */
+  .heroText { width: 100%; }
+  .eyebrow { flex-wrap: wrap; }
+  .pickTitle { justify-content: center; }
 }
 @media (max-width: 760px) {
   .galleryRig { width: 256px; }
   .gardenHead { flex-wrap: wrap; }
   .gardenCanvas { height: 124px; }
   .openRow { flex-direction: column; }
+  .openRow :global(.input) { flex: none; } /* 위아래로 쌓을 때 flex: 1 이면 입력칸 높이가 납작해짐 (12/21) */
   .tabs { margin: 0 var(--sp-4); }
   .tab { padding: 12px 10px; }
   .tabPanel { min-height: 0; padding: var(--sp-4); }
   .paper { padding: var(--sp-4); }
   .wall { margin: 0 calc(-1 * var(--sp-4)); padding: 34px max(var(--sp-4), calc(50% - 115px)) 30px; gap: var(--sp-4); }
   .work { width: 230px; }
+  .work::before { width: 220px; } /* 액자 위 조명이 카드 폭보다 넓지 않게 (12/21) */
   .exBig { grid-column: auto; flex-direction: column; }
   .exBig .exWall { border-right: 0; border-bottom: var(--border); }
   .story { width: 100vw; height: 100vh; border-radius: 0; }
+}
+/* 아주 좁은 화면 (12/21): 탭 4개를 2 × 2 로 (옆으로 밀어야 보이던 '가장 빛나는 순간' · '방명록'이 다 보이게) */
+@media (max-width: 560px) {
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; overflow: visible; }
+  .tab { padding: 11px 6px; text-align: center; white-space: normal; }
+  .tabOn::after { left: 18%; right: 18%; }
+}
+@media (max-width: 420px) {
+  .postTag { display: none; } /* 이름 줄이 좁아져서 꼬리표는 숨김 */
 }
 
 /* 피드의 '댓글 모두 보기' (링크처럼 보이는 버튼) */
