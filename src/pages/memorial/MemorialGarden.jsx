@@ -265,7 +265,7 @@ function Walker({ who, look, seed, extraClass = "" }) {
 
 const HERO_IDLE = { x: HERO_X, face: 1, pose: "idle", walkMs: 0, carry: null, say: "" };
 
-function MemorialGarden({ count, seed, gender, age, costume, givers, art }) {
+function MemorialGarden({ count, seed, gender, age, costume, givers, art, ready = true }) {
   const [hero, setHero] = useState(HERO_IDLE);  // 주인공 (자리는 그대로, 자세 · 말풍선 · 꽃다발만 바뀜)
   const [visitor, setVisitor] = useState(null); // 방문객 (없으면 null)
   const [handoff, setHandoff] = useState(null); // 손에서 손으로 날아가는 꽃다발 { i, x, y, dx, dy }
@@ -403,7 +403,8 @@ function MemorialGarden({ count, seed, gender, age, costume, givers, art }) {
       <GardenScene art={art} />
 
       {/* 주인공 (왼쪽에 가만히) */}
-      <Walker who={hero} look={heroLook} seed={seed} extraClass={s.gHero} />
+      {/* ready: 주인공 모습을 아직 모르면 그리지 않음 (기본 캐릭터 깜빡임 막기, 12/21) */}
+      {ready && <Walker who={hero} look={heroLook} seed={seed} extraClass={s.gHero} />}
 
       {/* 방문객 (꽃을 준 사람) */}
       {visitor && <Walker who={visitor} look={DEFAULT_VISITOR} seed={seed} />}

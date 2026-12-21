@@ -1,14 +1,16 @@
 import { useState } from "react";
 import Button from "../../common/ui/Button";
+import MemorialPortrait from "./MemorialPortrait";
 import s from "./MemorialRoom.module.css";
 
-// 관람객 방명록 목록 (최신순, 8개씩 쪽 나눔)
+// 관람객 방명록 목록 (먼저 쓴 순, 8개씩 쪽 나눔)
+// jumpToLast: 방금 글을 남겼으면 마지막 쪽(내 글이 있는 쪽)부터 보여 줌 (12/21)
 const PAGE_SIZE = 8;
 
-function MemorialCommentList({ list, onDelete }) {
+function MemorialCommentList({ list, onDelete, jumpToLast = false }) {
   const [busy, setBusy] = useState(false);
   const [askId, setAskId] = useState(null);
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => (jumpToLast ? Math.max(1, Math.ceil(list.length / PAGE_SIZE)) : 1));
 
   const lastPage = Math.max(1, Math.ceil(list.length / PAGE_SIZE));
   const shown = Math.min(page, lastPage);
@@ -37,10 +39,15 @@ function MemorialCommentList({ list, onDelete }) {
     <div className={s.guestWrap}>
       <ul className={s.guestList}>
         {pageList.map((c) => {
-          const initial = (c.nickname || "?").trim().charAt(0).toUpperCase();
           return (
-            <li key={c.commentId} className={c.mine ? `${s.guestItem} ${s.guestMine}` : s.guestItem}>
-              <span className={s.guestAvatar} aria-hidden="true">{initial}</span>
+            <li key={c.commentId} className={s.guestItem}>
+              {/* 쓴 사람 캐릭터: 하는 인생 → 마지막 인생 → 없으면 기본 캐릭터 (12/21) */}
+              <MemorialPortrait
+                gender={c.gender ?? undefined}
+                age={c.age ?? 28}
+                costume={{ hair: c.hair ?? null, top: c.top ?? null, hat: c.hat ?? null, ride: null }}
+                className={s.guestFace}
+              />
               <div className={s.guestBody}>
                 <div className={s.guestMeta}>
                   <b className={s.guestName}>{c.nickname}</b>
