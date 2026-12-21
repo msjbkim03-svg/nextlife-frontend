@@ -6,12 +6,14 @@ import EndingFilm from "../../engine/film/EndingFilm";
 import Button from "../../common/ui/Button";
 import Chips from "../../common/ui/Chips";
 import MemorialCommentList from "./MemorialCommentList";
+import MemorialFlag from "./MemorialFlag";
 import MemorialFuneral from "./MemorialFuneral";
 import MemorialPortrait from "./MemorialPortrait";
 import MemorialScene from "./MemorialScene";
 import MemorialSide from "./MemorialSide";
+import Modal from "../../common/ui/Modal";
 import MemorialStory from "./MemorialStory";
-import { QUICK, funeralText, toRoom } from "./memorialData";
+import { QUICK, funeralText, lookOf, toRoom } from "./memorialData";
 import { exhibitWorks } from "./memorialFilm";
 import useMemorialLive from "./useMemorialLive";
 import { formatErrorMsg } from "../../utils/bannedMsg";
@@ -23,7 +25,7 @@ import s from "./MemorialRoom.module.css";
 const TABS = [
   { key: "hall", no: "01", label: "전시실" },
   { key: "film", no: "02", label: "상영관" },
-  { key: "last", no: "03", label: "마지막 작품" },
+  { key: "last", no: "03", label: "가장 빛나는 순간" },
   { key: "guest", no: "04", label: "방명록" },
 ];
 
@@ -67,6 +69,9 @@ function MemorialRoomPage() {
   const [text, setText] = useState("");
   const [writeBusy, setWriteBusy] = useState(false);
   const [writeErr, setWriteErr] = useState("");
+  const [askClose, setAskClose] = useState(false);   // [내 전시 닫기] 한 번 더 묻는 중 (12/21)
+  const [closeBusy, setCloseBusy] = useState(false);
+  const [jumpLast, setJumpLast] = useState(false); // 방금 방명록을 남겼으면 목록 마지막 쪽(내 글)으로 (12/21)
   const [flowerBusy, setFlowerBusy] = useState(false);
   const [givers, setGivers] = useState({});      // 꽃 수 → 그 꽃을 준 사람 캐릭터 모습 (꽃밭 방문객)
 
@@ -196,9 +201,9 @@ function MemorialRoomPage() {
   const goLogin = () => navi("/login", { state: { message: "로그인하고 다시 해 주세요.", background: location } });
 
   // 전시 열기
-  const openRoom = async (message) => {
+  const openRoom = async (message, finalWork = null) => {
     try {
-      await client.post(`/api/memorials/${lifeId}/open`, { message });
+      await client.post(`/api/memorials/${lifeId}/open`, { message, finalWork });
       setNotice("");
       load();
       return { ok: true, error: "" };
@@ -218,6 +223,14 @@ function MemorialRoomPage() {
       if (e.response?.status === 401) return goLogin();
       setNoticeErr(true); setNotice("전시를 닫지 못했어요. 잠시 뒤 다시 해 주세요.");
     }
+  };
+
+  const confirmClose = async () => {
+    if (closeBusy) return;
+    setCloseBusy(true);
+    await closeRoom();
+    setAskClose(false);
+    setCloseBusy(false);
   };
 
   // 2. 꽃 남기기 (= 서버의 '촛불', 회원당 1번 — 남긴 뒤에는 다시 못 누름)
@@ -249,6 +262,7 @@ function MemorialRoomPage() {
     if (!isLogin) { goLogin(); return { ok: false, error: "" }; }
     try {
       await client.post(`/api/memorials/${lifeId}/comments`, { content });
+      setJumpLast(true);
       load();
       return { ok: true, error: "" };
     } catch (e) {
@@ -272,6 +286,7 @@ function MemorialRoomPage() {
   const deleteComment = async (commentId) => {
     try {
       await client.delete(`/api/memorials/comments/${commentId}`);
+      setJumpLast(false);
       load();
     } catch (e) {
       if (e.response?.status === 401) return goLogin();
@@ -334,6 +349,8 @@ function MemorialRoomPage() {
   const family = film?.film?.life?.family;
   const farewell = family ? funeralText(family) : null;
   const days = Math.round(room.deathAge * 365.25);
+  // 주인이 고른 마지막 작품 (없거나 번호가 넘치면 null → 예전처럼 작별 장면, 12/21)
+  const finalPick = room.finalWork != null ? works[room.finalWork] ?? null : null;
 
   return (
     <main className={`page ${s.page}`}>
@@ -358,10 +375,10 @@ function MemorialRoomPage() {
           room={room}
           film={film}
           works={works}
+          farewell={exhibit?.farewell ?? null}
           onStory={(i) => works.length > 0 && setStoryAt(i)}
           onFlower={sendFlower}
           onOpen={openRoom}
-          onCloseRoom={closeRoom}
           onRecord={() => navi(`/result/${lifeId}?detail=1`)}
           onShare={shareKakao}
           givers={givers}
@@ -472,19 +489,41 @@ function MemorialRoomPage() {
         {/* 03 마지막 작품: 다듬은 기억 피드 카드 */}
         {tab === "last" && (
           <section className={s.tabPanel}>
-            <SectionHead no="03" title="마지막 작품" desc="이 회고전의 마지막 기록 한 장" />
+            <SectionHead
+              no="03"
+              title="가장 빛나는 순간"
+              desc={finalPick ? "전시 주인이 고른, 이 삶이 가장 빛났던 한 장" : "이 회고전의 마지막 기록 한 장"}
+            />
             <article className={s.post}>
               <header className={s.postHead}>
-                <MemorialPortrait gender={film?.film?.life?.gender} age={room.deathAge} costume={film?.wear} className={s.postFace} />
+                {lookOf(room, film) && (
+                  <MemorialPortrait gender={lookOf(room, film).gender} age={room.deathAge} costume={lookOf(room, film).costume} className={s.postFace} />
+                )}
                 <div className={s.postWho}>
                   <b>{room.name}</b>
-                  <span>{room.deathYear}년 · {room.deathCountryName}</span>
+                  {finalPick ? (
+                    /* 고른 작품: 그해 · 나이 · 나라 (탄생 장면은 태어난 나라, 그 밖은 마지막 나라, 12/21) */
+                    <span>
+                      {finalPick.year}년 · {finalPick.age}세 ·{" "}
+                      {finalPick.age === 0 ? (
+                        <><MemorialFlag cc={room.birthCountry ?? film?.film?.life?.birthCountry} />{room.birthCountryName}</>
+                      ) : (
+                        <><MemorialFlag cc={room.deathCountry ?? film?.film?.life?.currentCountry} />{room.deathCountryName}</>
+                      )}
+                    </span>
+                  ) : (
+                    <span>{room.deathYear}년 · <MemorialFlag cc={room.deathCountry ?? film?.film?.life?.currentCountry} />{room.deathCountryName}</span>
+                  )}
                 </div>
-                <span className={s.postTag}>FINAL ARCHIVE</span>
+                <span className={s.postTag}>{finalPick ? "OWNER'S PICK" : "FINAL ARCHIVE"}</span>
               </header>
 
               <div className={s.postPic}>
-                {exhibit?.farewell ? (
+                {room.finalWork != null && !exhibit ? (
+                  <div className={s.pickBig} aria-hidden="true" /> /* 고른 작품을 불러오는 중: 작별 장면이 잠깐 보였다 바뀌지 않게 빈칸 */
+                ) : finalPick ? (
+                  finalPick.v ? <MemorialScene v={finalPick.v} live /> : <div className={s.pickBig}>{finalPick.text}</div>
+                ) : exhibit?.farewell ? (
                   <MemorialScene v={exhibit.farewell} live />
                 ) : (
                   <MemorialFuneral gender={film?.film?.life?.gender} age={room.deathAge} costume={film?.wear} />
@@ -531,11 +570,12 @@ function MemorialRoomPage() {
                 {/* 작별 서사 */}
                 <div className={s.postStory}>
                   <p className={s.postLead}>
-                    <strong>{room.name}</strong> {farewell ? farewell.title : room.last.mourners || "이야기는 여기서 막을 내렸습니다."}
+                    <strong>{room.name}</strong>{" "}
+                    {finalPick ? finalPick.text : farewell ? farewell.title : room.last.mourners || "이야기는 여기서 막을 내렸습니다."}
                   </p>
-                  {farewell && <p className={s.postMore}>{farewell.people}</p>}
+                  {finalPick ? <p className={s.postMore}>{finalPick.sub}</p> : farewell && <p className={s.postMore}>{farewell.people}</p>}
                   <div className={s.postMetaRow}>
-                    <span>⏳ {room.deathAge}년 · 약 {days.toLocaleString()}일의 여정</span>
+                    <span>{room.deathAge}년 · 약 {days.toLocaleString()}일의 여정</span>
                     {(room.last.lines ?? []).map((l, idx) => <span key={idx}>🌏 {l}</span>)}
                   </div>
                 </div>
@@ -551,7 +591,8 @@ function MemorialRoomPage() {
                         </button>
                       )}
                     </div>
-                    {room.comments.slice(0, 2).map((c) => (
+                    {/* 방명록은 먼저 쓴 순서로 오니까, 미리보기는 끝의 2개를 최근 것부터 (12/21) */}
+                    {room.comments.slice(-2).reverse().map((c) => (
                       <p key={c.commentId}><b>{c.nickname}</b> {c.content}</p>
                     ))}
                   </div>
@@ -559,7 +600,6 @@ function MemorialRoomPage() {
 
                 <footer className={s.postFoot}>
                   <time className={s.postTime}>{room.birthYear} – {room.deathYear}</time>
-                  <span className={s.postLoc}>{room.birthCountryName} → {room.deathCountryName}</span>
                 </footer>
               </div>
             </article>
@@ -579,28 +619,26 @@ function MemorialRoomPage() {
                 <p className={s.muted}>전시가 열리면 방명록을 남길 수 있어요.</p>
               ) : (
                 <>
-                  {/* 위: 정돈된 방명록 글 목록 */}
-                  <MemorialCommentList key={room.comments[0]?.commentId ?? "none"} list={room.comments} onDelete={deleteComment} />
+                  {/* 위: 방명록 글 목록 (먼저 쓴 글이 위) */}
+                  <MemorialCommentList key={room.comments.length} list={room.comments} onDelete={deleteComment} jumpToLast={jumpLast} />
 
-                  {/* 아래: 방명록 남기기 영역 */}
+                  {/* 아래: 방명록 남기기 (댓글 밑, 12/21) */}
                   <div className={s.composer}>
-                    <div className={s.composerHead}>
-                      <b>관람 소감 남기기</b>
-                      {isLogin && <span className={s.charCount}>{text.length} / 100</span>}
-                    </div>
+                    <b className={s.composerTitle}>관람 소감 남기기</b>
                     {isLogin ? (
                       <>
                         <Chips items={QUICK.map((q) => ({ value: q, label: q }))} selected={text} onPick={(v) => { setText(v); setWriteErr(""); }} />
                         <div className={s.write}>
                           <input
-                            className="input"
+                            className={s.writeInput}
                             value={text}
                             maxLength={100}
                             placeholder="전시를 본 소감을 한 줄로 남겨 보세요 (100자)"
                             onChange={(e) => { setText(e.target.value); if (writeErr) setWriteErr(""); }}
                             onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && send()}
                           />
-                          <Button type="primary" disabled={writeBusy || !text.trim()} onClick={send}>
+                          <span className={s.charCount}>{text.length} / 100</span>
+                          <Button type="primary" className={s.writeBtn} disabled={writeBusy || !text.trim()} onClick={send}>
                             {writeBusy ? "남기는 중…" : "남기기"}
                           </Button>
                         </div>
@@ -624,8 +662,35 @@ function MemorialRoomPage() {
             <Button type="primary" className={`${s.bsBtn} ${s.ctaPrimary}`} onClick={() => navi("/")}>내 인생 시작하기</Button>
             <Button className={`${s.bsBtn} ${s.subAction}`} onClick={() => navi("/memorial")}>다른 전시 보러 가기 ›</Button>
           </div>
+          {/* 내 전시 닫기 (주인만, 전시장 맨 아래 오른쪽 빨간 버튼) → 누르면 알림창으로 한 번 더 물음 (12/21) */}
+          {room.opened && room.mine && (
+            <div className={s.exitClose}>
+              <Button size="sm" type="danger" onClick={() => setAskClose(true)}>내 전시 닫기</Button>
+            </div>
+          )}
         </footer>
       </div>
+
+      {/* 전시 닫기 알림창: 닫는 중에는 바깥 눌러도 안 닫힘 */}
+      <Modal open={askClose} title="내 전시를 닫을까요?" onClose={closeBusy ? undefined : () => setAskClose(false)}>
+        <div className={s.closeModal}>
+          <p className={s.closeWarn}>
+            <b aria-hidden="true">!</b>
+            <span>지워진 방명록과 꽃은 <em>되돌릴 수 없어요.</em></span>
+          </p>
+          <ul className={s.closeList}>
+            <li>방명록 <b>{room.comments.length}개</b>와 꽃 <b>{room.tributeCount}송이</b>가 함께 지워져요.</li>
+            <li>전시 목록에서 빠지고, 다른 사람은 더 이상 볼 수 없어요.</li>
+            <li>전시는 나중에 이 화면에서 다시 열 수 있어요.</li>
+          </ul>
+          <div className={s.closeActs}>
+            <Button disabled={closeBusy} onClick={() => setAskClose(false)}>그대로 두기</Button>
+            <Button className={s.closeYes} disabled={closeBusy} onClick={confirmClose}>
+              {closeBusy ? "닫는 중…" : "전시 닫기"}
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* 스토리 */}
       {storyAt !== null && works.length > 0 && (

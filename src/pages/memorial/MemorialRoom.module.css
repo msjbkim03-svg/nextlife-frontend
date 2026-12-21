@@ -418,65 +418,53 @@
 
 /* 정보 칩 */
 .heroChips { display: flex; flex-wrap: wrap; gap: 6px; margin: var(--sp-3) 0 0; padding: 0; list-style: none; }
+.heroChips { gap: 8px; }
 .heroChips li {
-  padding: 5px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--panel-2);
-  color: var(--ink-sub);
-  font-size: var(--fs-xs);
-}
-
-/* 한 줄 소개: 모던 글래스 에디토리얼 노트 */
-.heroQuote {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  max-width: 560px;
-  margin: var(--sp-4) 0 0;
-  padding: 14px 18px;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-  background:
-    radial-gradient(240px 120px at 0% 50%, var(--primary-light), transparent 72%),
-    var(--bento-bg);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
-  box-shadow: inset 0 1px 0 var(--bento-rim), var(--bento-shadow);
-  overflow: hidden;
-}
-.quoteOrb {
-  flex: none;
-  width: 38px;
-  height: 38px;
-  display: grid;
-  place-items: center;
-  border-radius: 12px;
-  background: var(--primary-light);
-  border: 1px solid var(--primary-line);
-  color: var(--primary);
-  font-family: Georgia, serif;
-  font-size: 26px;
-  line-height: 1;
-  padding-top: 6px;
-}
-.quoteContent { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.quoteEyebrow {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  color: var(--primary);
-}
-.quoteBody {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: var(--fs-lg);
-  line-height: 1.4;
+  background: var(--panel);
   color: var(--ink);
-  word-break: keep-all;
+  font-size: 13px;
+  font-weight: 600;
+  box-shadow: inset 0 1px 0 var(--bento-rim), 0 2px 8px -4px rgba(26, 34, 48, 0.18);
 }
+/* 향년 칩 (12/21 다시): 작은 회색 "향년" | 굵은 숫자 + 세 */
+.heroChips li.chipAge { gap: 9px; }
+.chipLabel {
+  padding-right: 9px;
+  border-right: 1px solid var(--line);
+  color: var(--ink-light);
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 14px;
+  letter-spacing: 0.02em;
+}
+.chipAgeNum {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  color: var(--ink-sub);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.chipAgeNum b {
+  font-family: var(--font-display);
+  font-size: 17px;
+  line-height: 1;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+/* 나라: 국기 조금 크게 */
+.chipCountry .flag { width: 21px; height: 14px; margin-right: 0; border-radius: 3px; }
+/* 한 일: 점 하나 + 부드러운 글자 */
+.chipSum { color: var(--ink-sub) !important; font-weight: 500 !important; }
+.chipSum::before { content: "✦"; color: var(--primary); font-size: 11px; }
+
 
 /* 헌화 꽃 정원 칸 — 꽃 남기기를 누르면 이 안에 꽃이 채워짐 */
 .flowerGarden {
@@ -773,15 +761,6 @@
   transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
-/* 액자 하단 액션 도크 */
-.heroActs {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-top: 14px;
-}
 .bsBtn {
   display: inline-flex;
   align-items: center;
@@ -802,13 +781,6 @@
   font-size: 14px;
 }
 .ctaPrimary:not(:disabled) { box-shadow: var(--glow); }
-.shareFull { flex: 1 0 100%; }
-.ctaGlass {
-  background: var(--bento-bg);
-  border-color: var(--line-strong);
-  box-shadow: inset 0 1px 0 var(--bento-rim), 0 4px 12px -6px rgba(26, 34, 48, 0.2);
-}
-.ctaGlass:hover:not(:disabled) { border-color: var(--primary-line); color: var(--primary); }
 .btnPillSub {
   padding: 1px 7px;
   border-radius: 999px;
@@ -826,6 +798,81 @@
 }
 .subAction:hover { color: var(--ink); border-color: var(--line-strong); }
 
+/* 칩 밑 감상 버튼 줄 (12/21) — 늘어나지 않고 글자 크기만큼 */
+.heroCtas { display: flex; flex-wrap: wrap; gap: 8px; margin-top: var(--sp-4); }
+.heroCtas .bsBtn { flex: 0 0 auto; height: 40px; padding: 0 16px; }
+.ctaStory { background: var(--ink); border-color: var(--ink); color: var(--panel); }
+.ctaStory:hover:not(:disabled) { background: var(--primary); border-color: var(--primary); color: #fff; }
+.ctaStory .btnPillSub { background: var(--primary); color: #fff; }
+
+/* 액자 밑 입구 한마디: 미술관 벽에 나사로 박은 설명판 (12/21 다듬음)
+   두 겹 테두리 + 네 귀퉁이 나사 점 + 가운데 정렬 + 아래 서명 줄 */
+.wallNote {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  padding: 18px 22px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background:
+    radial-gradient(circle at 9px 9px, var(--line-strong) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - 9px) 9px, var(--line-strong) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at 9px calc(100% - 9px), var(--line-strong) 0 1.6px, transparent 2.2px),
+    radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), var(--line-strong) 0 1.6px, transparent 2.2px),
+    linear-gradient(180deg, var(--panel) 0%, var(--panel-2) 100%);
+  box-shadow:
+    inset 0 0 0 4px var(--panel),
+    inset 0 0 0 5px var(--line),
+    0 1px 0 var(--bento-rim),
+    0 12px 26px -18px rgba(26, 34, 48, 0.5);
+  text-align: center;
+}
+.wallNoteEyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--primary);
+}
+.wallNoteEyebrow::before,
+.wallNoteEyebrow::after {
+  content: "";
+  width: 18px;
+  height: 1px;
+  background: var(--primary-line);
+}
+.wallNoteBody {
+  margin: 8px 0 0;
+  font-family: var(--font-display);
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.wallNoteQ {
+  margin: 0 3px;
+  font-family: Georgia, serif;
+  font-size: 1.3em;
+  line-height: 0;
+  vertical-align: -0.12em;
+  color: var(--primary);
+}
+.wallNoteSign {
+  display: block;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-light);
+}
+
 .openBox {
   margin-top: var(--sp-3);
   padding: var(--sp-3);
@@ -838,18 +885,106 @@
 .openBox p { margin: 0 0 var(--sp-2); }
 .openRow { display: flex; gap: var(--sp-2); }
 .openRow :global(.input) { flex: 1; }
-.closeAsk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--ink-sub); }
-.textBtn {
-  margin-top: var(--sp-3);
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--ink-light);
-  font-size: var(--fs-xs);
-  text-decoration: underline;
-  cursor: pointer;
+
+/* 마지막 작품 고르기 (MemorialFinalPicker, 12/21) — 작은 그림 카드가 가로로 줄지어 넘김 */
+.pickTitle { display: flex; align-items: baseline; gap: 8px; margin: var(--sp-2) 0 6px; font-weight: 700; }
+.pickTitle small { font-size: 12px; font-weight: 500; color: var(--ink-sub); }
+.pickNote { margin: 0; color: var(--ink-sub); font-size: 13.5px; }
+.pickGrid {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 112px;
+  gap: 8px;
+  padding: 2px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none; /* 스크롤바 숨김 → 양옆 ‹ › 버튼으로 넘김 (12/21) */
 }
-.textBtn:hover { color: var(--ink); }
+.pickGrid::-webkit-scrollbar { display: none; }
+.pickWrap { position: relative; margin-bottom: var(--sp-2); }
+.pickNav {
+  position: absolute;
+  top: 34px;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0 0 2px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  box-shadow: 0 4px 12px -4px rgba(26, 34, 48, 0.35);
+}
+.pickNav:hover { border-color: var(--primary-line); color: var(--primary); }
+.pickPrev { left: -10px; }
+.pickNext { right: -10px; }
+.pickItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+  scroll-snap-align: start;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.pickItem:hover:not(:disabled) { border-color: var(--primary-line); }
+.pickItem:disabled { cursor: default; opacity: 0.7; }
+.pickItem b { margin-top: 4px; font-size: 12.5px; line-height: 1.3; }
+.pickItem small { font-size: 11px; color: var(--ink-light); }
+.pickOn { border-color: var(--primary); box-shadow: 0 0 0 2px var(--primary-light); }
+.pickPic { position: relative; display: block; }
+.pickPic .scene { border-radius: 6px; }
+.pickText {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: var(--panel-2);
+  color: var(--ink-sub);
+  font-size: 10.5px;
+  line-height: 1.3;
+  text-align: center;
+  overflow: hidden;
+}
+.pickCheck {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+/* 고른 작품이 그림 없는 글 작품일 때 마지막 작품 칸 */
+.pickBig {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 9;
+  padding: var(--sp-4);
+  background: var(--panel-2);
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 18px;
+  line-height: 1.5;
+  text-align: center;
+  word-break: keep-all;
+}
 
 /* 꽃 자리 머리 오른쪽 꽃 남기기 버튼 */
 .gardenBtn { flex: none; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
@@ -968,7 +1103,6 @@
   overflow-x: auto;
   scroll-snap-type: x proximity;
   scrollbar-width: none;
-  background: linear-gradient(transparent 0, transparent calc(100% - 46px), var(--m-floor) calc(100% - 46px));
 }
 .work {
   flex: none;
@@ -1246,7 +1380,7 @@
   padding: 4px 10px;
   border: 1px solid var(--line);
   border-radius: 999px;
-  background: var(--panel-2);
+  background: transparent; /* 회색 바탕 뺌 (12/21) */
   color: var(--ink-sub);
   font-size: var(--fs-xs);
 }
@@ -1282,7 +1416,6 @@
   color: var(--ink-light);
 }
 .postTime { margin: 0; }
-.postLoc { font-family: var(--font-body); }
 
 /* ================= 5번: 04 방명록 (목록 위 · 작성폼 아래) ================= */
 .guestWrap { display: flex; flex-direction: column; }
@@ -1296,41 +1429,24 @@
 .guestEmpty p { margin: 0; font-weight: 600; color: var(--ink); }
 .guestEmpty span { display: block; margin-top: 4px; font-size: var(--fs-xs); color: var(--ink-light); }
 
+/* (12/21 시안 01) 칸막이 상자 대신 위아래 줄로만 나눔 */
 .guestList {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  border-top: 1px solid var(--line);
 }
 .guestItem {
   display: flex;
   align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel-2);
-  transition: border-color 0.15s;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
 }
-.guestMine {
-  border-color: var(--primary-line);
-  background: var(--panel);
-}
-.guestAvatar {
-  flex: none;
-  width: 34px;
-  height: 34px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  background: var(--primary-light);
-  border: 1px solid var(--primary-line);
-  color: var(--primary);
-  font-family: var(--font-display);
-  font-size: 15px;
-}
+/* 방명록 쓴 사람 캐릭터 얼굴 (12/21) */
+.guestFace { width: 40px; flex: none; box-shadow: 0 0 0 1px var(--line); }
 .guestBody { flex: 1; min-width: 0; }
 .guestMeta {
   display: flex;
@@ -1354,7 +1470,7 @@
   color: var(--ink-light);
 }
 .guestText {
-  margin: 6px 0 0;
+  margin: 4px 0 0;
   font-size: var(--fs-sm);
   line-height: 1.65;
   color: var(--ink);
@@ -1378,22 +1494,39 @@
 .miniDanger { border-color: var(--red-line); color: var(--red); }
 .miniDanger:hover:not(:disabled) { background: var(--red-soft); color: var(--red); }
 
-/* 방명록 하단 작성 영역 */
+/* 방명록 작성 영역 (12/21: 목록 아래, 둥근 입력칸 안에 글자 수 · 남기기) */
 .composer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   margin-top: var(--sp-4);
-  padding-top: var(--sp-4);
-  border-top: 1px solid var(--line);
 }
-.composerHead {
+.composerTitle { font-size: var(--fs-sm); color: var(--ink); }
+.charCount { flex: none; font-family: var(--font-mono); font-size: 11px; color: var(--ink-light); }
+.write {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--sp-2);
+  gap: 10px;
+  padding: 5px 5px 5px 18px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  transition: border-color 0.15s, box-shadow 0.15s;
 }
-.composerHead b { font-size: var(--fs-sm); color: var(--ink); }
-.charCount { font-family: var(--font-mono); font-size: 11px; color: var(--ink-light); }
-.write { display: flex; gap: var(--sp-2); margin-top: var(--sp-2); }
-.write :global(.input) { flex: 1; min-width: 0; }
+.write:focus-within { border-color: var(--primary-line); box-shadow: 0 0 0 3px var(--primary-light); }
+.writeInput {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.writeInput::placeholder { color: var(--ink-light); }
+.writeBtn { flex: none; border-radius: 999px; }
 
 /* 마지막 작품: 직접 그린 작별 그림 (영상 재료가 없을 때, 일러스트 배경 유지) */
 .funeral { background: #2b2530; }
@@ -1417,12 +1550,12 @@
 
 /* 출구 (전시장 박스 안 하단 통합 영역) */
 .exit {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 14px;
-  padding: var(--sp-5) var(--sp-6);
-  border-top: 1px solid var(--line);
+  padding: var(--sp-4) var(--sp-6) var(--sp-5);
   background: linear-gradient(180deg, transparent 0%, var(--m-floor) 100%);
   text-align: center;
 }
@@ -1432,12 +1565,75 @@
   font-size: var(--fs-sm);
   font-weight: 500;
 }
+/* 나라 국기 (MemorialFlag, 12/21) — 글자 높이에 맞춰 이름 앞에 */
+.flag {
+  display: inline-block;
+  vertical-align: -1px;
+  margin-right: 4px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.08);
+  object-fit: cover;
+}
 .exitActs {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 10px;
+}
+/* 내 전시 닫기: 출구 버튼 아래 따로 한 줄, 오른쪽 끝 (12/21) — 누르면 알림창(Modal) */
+.exitClose { align-self: flex-end; display: flex; }
+@media (max-width: 900px) {
+  .exitClose { align-self: center; }
+}
+/* 전시 닫기 알림창 안쪽 (12/21) */
+.closeModal { display: flex; flex-direction: column; gap: 12px; }
+.closeWarn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--red-line);
+  border-radius: 10px;
+  background: var(--red-soft);
+  color: var(--ink);
+  font-size: 14px;
+}
+.closeWarn > b {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--red);
+  color: #fff;
+  font-size: 13px;
+}
+.closeWarn em { font-style: normal; font-weight: 700; color: var(--red); }
+.closeList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  color: var(--ink-sub);
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+.closeList b { color: var(--ink); }
+.closeActs { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
+.closeActs .closeYes { background: var(--red); border-color: var(--red); color: #fff; }
+.closeActs .closeYes:hover:not(:disabled) { filter: brightness(0.94); }
+/* 출구 버튼 두 개: 같은 크기로 나란히 (12/21) — 좁은 화면에서는 위아래로 같은 폭 */
+.exitActs .bsBtn {
+  flex: 0 0 200px;
+  height: 42px;
+  font-size: 14px;
+}
+@media (max-width: 480px) {
+  .exitActs .bsBtn { flex: 1 0 100%; }
 }
 
 /* ================= 스토리 (세로 9:16 창) ================= */
@@ -1643,8 +1839,7 @@
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; justify-items: center; text-align: center; gap: var(--sp-4); padding: var(--sp-5) var(--sp-4) var(--sp-4); }
   .heroTitle { font-size: var(--fs-xxl); justify-content: center; }
-  .eyebrow, .heroActs, .closeAsk, .heroChips { justify-content: center; }
-  .heroQuote { text-align: left; margin-left: auto; margin-right: auto; }
+  .eyebrow, .heroCtas, .heroChips { justify-content: center; }
   .flowerGarden { margin-left: auto; margin-right: auto; }
 }
 @media (max-width: 760px) {

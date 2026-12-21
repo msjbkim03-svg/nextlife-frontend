@@ -10,6 +10,18 @@ export const QUICK = ["전시 잘 보고 갑니다", "편히 쉬세요", "멋진
 export const SLIDE_MS = 7000; // 제목 + 내용을 읽을 시간이 있게 7초
 
 // 서버 응답에서 비어 있을 수 있는 목록은 빈 값으로 채우기 (.length · .map 에러 막기)
+// 주인공 모습 { gender, costume } (12/21)
+//   방 응답에 성별·옷이 같이 오면 그걸 바로 씀 → 기본 캐릭터가 잠깐 보였다 바뀌는 깜빡임 없음
+//   (서버가 예전 버전이면 영상 재료(film)가 온 뒤에, 둘 다 아직이면 null = 그리지 않음)
+export function lookOf(room, film) {
+  if (room?.gender) {
+    return { gender: room.gender, costume: { hair: room.hair ?? null, top: room.top ?? null, hat: room.hat ?? null, ride: room.ride ?? null } };
+  }
+  if (film?.film?.life) return { gender: film.film.life.gender, costume: film.wear };
+  if (film === false) return { gender: undefined, costume: undefined }; // 영상 재료를 못 받음 → 기본 모습
+  return null;
+}
+
 export function toRoom(d) {
   return {
     ...d,

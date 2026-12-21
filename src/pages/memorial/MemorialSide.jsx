@@ -1,7 +1,10 @@
 import { useState } from "react";
 import Button from "../../common/ui/Button";
+import MemorialFinalPicker from "./MemorialFinalPicker";
+import MemorialFlag from "./MemorialFlag";
 import MemorialGarden from "./MemorialGarden";
 import MemorialPortrait from "./MemorialPortrait";
+import { lookOf } from "./memorialData";
 import s from "./MemorialRoom.module.css";
 
 // 깔끔한 2026 스타일 인라인 아이콘 (OS 이모지 대신 균일한 라인 아이콘)
@@ -46,11 +49,12 @@ function IconShare() {
 // 회고전 표지 (미술관 맨 위) — 왼쪽: 대표 회화 작품 / 오른쪽: 이름 · 소개 · 벤토 지표 카드 3개 · 버튼
 //   안 열린 내 전시면 → 한 줄 소개 입력 + [전시 열기] (= 서버의 '추모관 열기')
 //   열린 내 전시면 → [내 전시 닫기] (= 서버의 '추모관 닫기')
-function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpen, onCloseRoom, onRecord, onShare }) {
+function MemorialSide({ room, film, works = [], farewell = null, givers, onStory, onFlower, onOpen, onRecord, onShare }) {
   const [message, setMessage] = useState("");
+  const [finalWork, setFinalWork] = useState(null); // 마지막 작품 (null = 작별 장면, 12/21)
   const [openError, setOpenError] = useState(""); // 전시 열기 실패 안내 (금칙어 등)
   const [busy, setBusy] = useState(false); // 서버 처리 중 (연속 클릭 막기)
-  const [askClose, setAskClose] = useState(false); // 전시 닫기 확인
+  const look = lookOf(room, film); // 주인공 모습 (모르면 null → 그리지 않음, 12/21)
 
   const run = async (action) => {
     if (busy) return;
@@ -59,8 +63,6 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
     setBusy(false);
   };
 
-  const moved = room.birthCountryName !== room.deathCountryName;
-
   // 꽃 자리 벽에 걸 작품 3점: 전시실 작품 중 처음 · 가운데 · 마지막
   const withPic = works.filter((w) => w.v);
   const art = withPic.length === 0 ? [] : [withPic[0], withPic[Math.floor((withPic.length - 1) / 2)], withPic[withPic.length - 1]].map((w) => w.v);
@@ -68,7 +70,7 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
   const submitOpen = () => {
     if (!message.trim()) return;
     run(async () => {
-      const res = await onOpen(message.trim());
+      const res = await onOpen(message.trim(), finalWork);
       if (res?.ok) {
         setMessage("");
         setOpenError("");
@@ -141,13 +143,15 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
                     </svg>
 
                     {/* 캔버스 속 주인공 초상 */}
-                    <MemorialPortrait
-                      gender={film?.film?.life?.gender}
-                      age={room.deathAge}
-                      costume={film?.wear}
-                      showRide
-                      className={s.heroFace}
-                    />
+                    {look && (
+                      <MemorialPortrait
+                        gender={look.gender}
+                        age={room.deathAge}
+                        costume={look.costume}
+                        showRide
+                        className={s.heroFace}
+                      />
+                    )}
 
                     {/* 캔버스 결 + 우측 하단 작은 서명 연도 */}
                     <span className={s.canvasGrain} aria-hidden="true" />
@@ -159,24 +163,18 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
               </div>
             </div>
 
-            {/* 액자 아래 액션 버튼 도크 (꽃 남기기 · 스토리 · 인생 기록 · 공유) */}
-            <div className={s.heroActs}>
-              <Button className={`${s.bsBtn} ${s.ctaGlass}`} onClick={() => onStory(0)} disabled={works.length === 0}>
-                <IconPlay />
-                <span>스토리로 보기</span>
-                {works.length > 0 && <span className={s.btnPillSub}>{works.length}</span>}
-              </Button>
-              <Button className={`${s.bsBtn} ${s.subAction}`} onClick={onRecord}>
-                <IconBook />
-                <span>인생 기록</span>
-              </Button>
-              {room.mine && (
-                <Button className={`${s.bsBtn} ${s.subAction} ${s.shareFull}`} onClick={onShare}>
-                  <IconShare />
-                  <span>카카오톡 공유</span>
-                </Button>
-              )}
-            </div>
+            {/* 액자 아래: 미술관 벽 캡션처럼 입구 한마디 (12/21 — 버튼과 자리 바꿈) */}
+            {room.message && (
+              <figcaption className={s.wallNote}>
+                <span className={s.wallNoteEyebrow}>첫인사</span>
+                <p className={s.wallNoteBody}>
+                  <span className={s.wallNoteQ} aria-hidden="true">“</span>
+                  {room.message}
+                  <span className={s.wallNoteQ} aria-hidden="true">”</span>
+                </p>
+                <span className={s.wallNoteSign}>{room.name} 회고전 · CURATOR&apos;S NOTE</span>
+              </figcaption>
+            )}
           </figure>
         </div>
       </div>
@@ -192,23 +190,39 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
           <span className={s.heroYears}>{room.birthYear} – {room.deathYear}</span>
         </h1>
 
-        {/* 정보 칩: 나이 · 나라 · 한 일 */}
+        {/* 정보 칩: 나이 · 나라 · 한 일 (12/21 다듬음) */}
         <ul className={s.heroChips}>
-          <li>⏳ {room.deathAge}세</li>
-          <li>🌏 {moved ? `${room.birthCountryName} → ${room.deathCountryName}` : room.birthCountryName}</li>
-          {room.summary && <li>✦ {room.summary}</li>}
+          {/* 향년: 작은 "향년" | 굵은 숫자 + 세 (12/21 다시) */}
+          <li className={s.chipAge}>
+            <span className={s.chipLabel}>향년</span>
+            <span className={s.chipAgeNum}><b>{room.deathAge}</b>세</span>
+          </li>
+          {/* 나라: 마지막(세상을 떠난) 나라만 (12/21) */}
+          <li className={s.chipCountry}>
+            <MemorialFlag cc={room.deathCountry ?? film?.film?.life?.currentCountry} />
+            <span>{room.deathCountryName}</span>
+          </li>
+          {room.summary && <li className={s.chipSum}>{room.summary}</li>}
         </ul>
 
-        {/* 입구에 건 한 줄 소개 — 글래스 에디토리얼 노트 */}
-        {room.message && (
-          <blockquote className={s.heroQuote}>
-            <span className={s.quoteOrb} aria-hidden="true">“</span>
-            <div className={s.quoteContent}>
-              <span className={s.quoteEyebrow}>CURATOR&apos;S NOTE · 입구 한마디</span>
-              <p className={s.quoteBody}>{room.message}</p>
-            </div>
-          </blockquote>
-        )}
+        {/* 감상 버튼: 칩 바로 밑 (12/21 — 입구 한마디와 자리 바꿈) */}
+        <div className={s.heroCtas}>
+          <Button className={`${s.bsBtn} ${s.ctaStory}`} onClick={() => onStory(0)} disabled={works.length === 0}>
+            <IconPlay />
+            <span>스토리로 보기</span>
+            {works.length > 0 && <span className={s.btnPillSub}>{works.length}</span>}
+          </Button>
+          <Button className={`${s.bsBtn} ${s.subAction}`} onClick={onRecord}>
+            <IconBook />
+            <span>인생 기록</span>
+          </Button>
+          {room.mine && (
+            <Button className={`${s.bsBtn} ${s.subAction}`} onClick={onShare}>
+              <IconShare />
+              <span>카카오톡 공유</span>
+            </Button>
+          )}
+        </div>
 
         {/* 헌화 꽃 정원 칸 — 꽃을 누르면 이 공간 안에 꽃이 하나씩 피어남 */}
         {room.opened && (
@@ -250,9 +264,10 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
               <MemorialGarden
                 count={room.tributeCount}
                 seed={room.lifeId || 1}
-                gender={film?.film?.life?.gender}
+                gender={look?.gender}
                 age={room.deathAge}
-                costume={film?.wear}
+                costume={look?.costume}
+                ready={!!look}
                 givers={givers}
                 art={art}
               />
@@ -265,13 +280,18 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
         {/* 안 열린 내 전시: 한 줄 소개 쓰고 열기 */}
         {!room.opened && room.mine && (
           <div className={s.openBox}>
-            <p>아직 나만 볼 수 있는 전시예요. 입구에 걸 한 줄 소개를 쓰고 전시를 열어 주세요.</p>
+            <p>아직 나만 볼 수 있는 전시예요. 가장 빛나는 순간을 고르고, 관람객에게 건넬 첫인사를 쓰고 전시를 열어 주세요.</p>
+            {/* 마지막 작품 고르기 (12/21) — 열 때 한 번만 고름 (열린 뒤에는 못 바꿈) */}
+            <p className={s.pickTitle}>
+              가장 빛나는 순간 고르기 <small>전시를 연 뒤에는 바꿀 수 없어요</small>
+            </p>
+            <MemorialFinalPicker works={works} farewell={farewell} value={finalWork} onChange={setFinalWork} disabled={busy} />
             <div className={s.openRow}>
               <input
                 className="input"
                 value={message}
                 maxLength={100}
-                placeholder="한 줄 소개 (100자)"
+                placeholder="첫인사 (100자)"
                 onChange={(e) => { setMessage(e.target.value); if (openError) setOpenError(""); }}
                 onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submitOpen()}
               />
@@ -283,20 +303,7 @@ function MemorialSide({ room, film, works = [], givers, onStory, onFlower, onOpe
           </div>
         )}
 
-        {/* 열린 내 전시: 닫기 */}
-        {room.opened && room.mine && (
-          askClose ? (
-            <div className={s.closeAsk}>
-              <small>관람객 방명록과 꽃다발도 함께 지워져요. 정말 닫을까요?</small>
-              <Button size="sm" disabled={busy} onClick={() => setAskClose(false)}>취소</Button>
-              <Button size="sm" type="danger" disabled={busy} onClick={() => run(async () => { await onCloseRoom(); setAskClose(false); })}>
-                전시 닫기
-              </Button>
-            </div>
-          ) : (
-            <button type="button" className={s.textBtn} disabled={busy} onClick={() => setAskClose(true)}>내 전시 닫기</button>
-          )
-        )}
+        {/* 열린 내 전시 닫기 → 전시장 맨 아래 오른쪽 빨간 버튼으로 옮김 (12/21, MemorialRoomPage) */}
       </div>
     </section>
   );

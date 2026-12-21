@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import client from "../../api/api";
 import Button from "../../common/ui/Button";
 import Chips from "../../common/ui/Chips";
+import MemorialFlag from "./MemorialFlag";
 import MemorialPortrait from "./MemorialPortrait";
 import s from "./MemorialRoom.module.css";
 
@@ -59,7 +60,7 @@ function MemorialListPage() {
       </span>
       <span className={s.exInfo}>
         <b className={s.exTitle}>{c.name} 회고전</b>
-        <span className={s.exSub}>{c.birthYear} – {c.deathYear} · {c.deathAge}세 · {c.birthCountryName}</span>
+        <span className={s.exSub}>{c.birthYear} – {c.deathYear} · {c.deathAge}세 · <MemorialFlag cc={c.birthCountry} />{c.birthCountryName}</span>
         {c.message && <span className={s.exMsg}>“{c.message}”</span>}
         <span className={s.exFoot}>
           <span>💐 {c.tributeCount}</span>
@@ -74,7 +75,7 @@ function MemorialListPage() {
     <main className={`page ${s.page}`}>
       <div className={s.listHead}>
         <div>
-          <h1 className={s.listTitle}>🖼 인생 전시회</h1>
+          <h1 className={s.listTitle}>인생 전시회</h1>
           <p className="sub">끝난 인생 하나하나가 회고전으로 열려요. 전시실을 둘러보고 꽃다발과 방명록을 남겨 보세요.</p>
         </div>
         <Chips items={SORTS} selected={sort} onPick={changeSort} />
