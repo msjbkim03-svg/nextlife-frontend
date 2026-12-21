@@ -38,15 +38,27 @@ function FindPage() {
   const [leftSec, setLeftSec] = useState(0);    // 인증번호 남은 시간 (초, 5분 = 300초)
   const [expireAt, setExpireAt] = useState(0);  // 인증번호 만료 시각 (ms) - 남은 시간은 이 시각으로 계산 (11/30)
 
-  // 인증번호를 받은 뒤 1초마다 남은 시간 다시 계산 (인증 완료되면 멈춤)
+  // 인증번호를 받은 뒤 1초마다 남은 시간 다시 계산
   //   1초씩 빼면 다른 탭에 오래 있다 오면(브라우저가 타이머를 늦춤) 시간이 어긋나서, 만료 시각 - 지금으로 계산
+  //   (12/21) 인증 완료 뒤에도 계속 셈 → 5분이 지나면 "인증 완료"를 풀고 다시 받게 함 (예전: 완료 상태로 멈춰서 못 넘어감)
   useEffect(() => {
-    if (!sent || verified || !expireAt) return undefined;
+    if (!sent || !expireAt) return undefined;
     const id = setInterval(() => {
-      setLeftSec(Math.max(0, Math.ceil((expireAt - Date.now()) / 1000)));
+      const left = Math.max(0, Math.ceil((expireAt - Date.now()) / 1000));
+      setLeftSec(left);
+      if (left === 0 && verified) {
+        setVerified(false);
+        setInfo("");
+        setError("인증 시간이 지났어요. 인증번호를 다시 받아 주세요.");
+      }
     }, 1000);
     return () => clearInterval(id);
   }, [sent, verified, expireAt]);
+
+  // 서버가 "인증번호가 맞지 않거나 시간이 지났어요" 라고 하면 인증 완료를 풀어서 다시 받을 수 있게 (12/21)
+  const unverifyIfCodeError = (err) => {
+    if ((err.response?.data?.message || "").includes("인증번호")) setVerified(false);
+  };
 
   const timeText = `${String(Math.floor(leftSec / 60)).padStart(2, "0")}:${String(leftSec % 60).padStart(2, "0")}`;
 
@@ -124,6 +136,7 @@ function FindPage() {
       const resp = await client.post("/api/members/find/id", { email, code });
       setFoundId(resp.data.loginId); // 예: msj***
     } catch (err) {
+      unverifyIfCodeError(err);
       setError(err.response?.data?.message || "인증번호가 맞지 않거나 시간이 지났어요.");
     } finally {
       setBusy(false);
@@ -146,6 +159,7 @@ function FindPage() {
       // 로그인 화면으로 이동 + 안내 문구 넘기기 (alert 창 대신 화면 안 초록 칸)
       navi("/login", { state: { message: "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요.", background, returnTo } });
     } catch (err) {
+      unverifyIfCodeError(err);
       setError(err.response?.data?.message || "비밀번호를 바꾸지 못했어요.");
     } finally {
       setBusy(false);

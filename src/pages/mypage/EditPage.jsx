@@ -118,6 +118,12 @@ function EditPage() {
   // 이메일을 바꿨는지 (공백·대소문자는 무시 → 서버와 같은 기준)
   const emailChanged = email.trim().toLowerCase() !== (my.email || "").toLowerCase();
 
+  // 지금 입력칸 값 (중복 확인 응답이 늦게 왔을 때 그사이 고쳤으면 버리려고, 12/21)
+  const nickNowRef = useRef(nickname);
+  const emailNowRef = useRef(email);
+  useEffect(() => { nickNowRef.current = nickname; }, [nickname]);
+  useEffect(() => { emailNowRef.current = email; }, [email]);
+
   // 2. 닉네임 중복 확인 (원래 닉네임 그대로면 확인 필요 없음)
   const checkNickname = async () => {
     const nick = nickname.trim(); // 앞뒤 공백은 빼고 비교 (서버도 trim 해서 저장, 11/30)
@@ -125,6 +131,7 @@ function EditPage() {
     if (nick.length < 2 || nick.length > 10) { setNickErr(true); return setNickMsg("닉네임은 2~10자로 입력해 주세요."); }
     try {
       const resp = await client.get("/api/members/checkNickname", { params: { nickname: nick } });
+      if (nickNowRef.current.trim() !== nick) return; // 기다리는 사이 고침 → 버림
       if (resp.data.available) {
         setNickErr(false);
         setNickMsg("사용할 수 있는 닉네임이에요.");
@@ -133,6 +140,7 @@ function EditPage() {
         setNickMsg(formatErrorMsg(resp.data.message, "이미 사용 중인 닉네임이에요."));
       }
     } catch (err) {
+      if (nickNowRef.current.trim() !== nick) return;
       setNickErr(true);
       setNickMsg(formatErrorMsg(err, "중복 확인을 하지 못했어요. 잠시 뒤 다시 시도해 주세요."));
     }
@@ -141,11 +149,14 @@ function EditPage() {
   // 3. 이메일 중복 확인
   const checkEmail = async () => {
     if (!emailChanged) return setEmailMsg("지금 쓰는 이메일이에요.");
-    if (!/^[\w.+-]+@[\w-]+\.[\w.]+$/.test(email.trim())) return setEmailMsg("이메일 형식이 맞지 않아요.");
+    if (!/^[\w.+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(email.trim())) return setEmailMsg("이메일 형식이 맞지 않아요.");
+    const asked = email;
     try {
-      const resp = await client.get("/api/members/checkEmail", { params: { email } });
+      const resp = await client.get("/api/members/checkEmail", { params: { email: asked } });
+      if (emailNowRef.current !== asked) return; // 기다리는 사이 고침 → 버림
       setEmailMsg(resp.data.available ? "사용할 수 있는 이메일이에요." : "이미 사용 중인 이메일이에요.");
     } catch {
+      if (emailNowRef.current !== asked) return;
       setEmailMsg("중복 확인을 하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
     }
   };

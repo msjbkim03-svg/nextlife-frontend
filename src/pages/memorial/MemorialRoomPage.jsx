@@ -77,11 +77,20 @@ function MemorialRoomPage() {
   const wallRef = useRef(null);
   const workRefs = useRef([]);
 
+  // 지금 보고 있는 전시 번호 (12/21) — 다른 전시로 빨리 넘어갔을 때 늦게 온 예전 전시 응답을 버리려고
+  const currentIdRef = useRef(lifeId);
+  useEffect(() => { currentIdRef.current = lifeId; }, [lifeId]);
+
   // 1. 전시 불러오기
   const load = (view = false) => {
-    client.get(`/api/memorials/${lifeId}`, { params: { view } })
-      .then((resp) => { setRoom(toRoom(resp.data)); setLoadError(false); })
-      .catch(() => setLoadError(true));
+    const askedId = lifeId;
+    client.get(`/api/memorials/${askedId}`, { params: { view } })
+      .then((resp) => {
+        if (currentIdRef.current !== askedId) return; // 그사이 다른 전시로 이동함
+        setRoom(toRoom(resp.data));
+        setLoadError(false);
+      })
+      .catch(() => { if (currentIdRef.current === askedId) setLoadError(true); });
   };
 
   // 다른 전시로 이동하면(lifeId 바뀜) 화면 상태 초기화 — effect 대신 그리기 중에 바로 (React 권장 방식)

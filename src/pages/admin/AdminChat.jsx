@@ -65,19 +65,24 @@ function AdminChat() {
       ? { keyword: search.keyword, status: search.status, page }
       : { keyword: search.keyword, page };
 
+    // (12/21) 탭을 빨리 바꿔도 늦게 온 다른 탭 응답은 버림
+    let alive = true;
     client.get(url, { params })
       .then((resp) => {
+        if (!alive) return;
         setData(resp.data);
         setLoadedTab(tab);
         setError("");
       })
       .catch((err) => {
+        if (!alive) return;
         if (err.response?.status === 401) {
           navi("/login", { state: { message: "로그인이 필요해요." } });
           return;
         }
         setError(err.response?.status === 403 ? "관리자만 볼 수 있어요." : "목록을 불러오지 못했어요.");
       });
+    return () => { alive = false; };
   }, [tab, search, page, reload, navi]);
 
   // 탭 전환 시 검색 초기화

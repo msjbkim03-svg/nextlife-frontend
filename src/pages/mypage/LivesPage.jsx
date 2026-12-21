@@ -26,14 +26,18 @@ function LivesPage() {
   const [retry, setRetry] = useState(0);              // [다시 시도]를 누르면 숫자가 바뀌어서 다시 물어봄
 
   // 페이지나 정렬이 바뀔 때마다 서버에 다시 물어봄
+  // (12/21) 페이지를 빨리 넘기면 늦게 온 예전 응답이 화면을 덮어쓰지 않게 → 지금 것만 반영
   useEffect(() => {
+    let alive = true;
     client.get("/api/members/me/lives", { params: { page, sort } })
       .then((resp) => {
         cache[`${my.loginId}:${page}:${sort}`] = resp.data;
+        if (!alive) return;
         setData(resp.data);
         setLoadError(false);
       })
-      .catch(() => setLoadError(true)); // 오류를 '기록 없음'으로 보이지 않게
+      .catch(() => { if (alive) setLoadError(true); }); // 오류를 '기록 없음'으로 보이지 않게
+    return () => { alive = false; };
   }, [page, sort, my.loginId, retry]);
 
   // 정렬을 바꾸면 1페이지부터
