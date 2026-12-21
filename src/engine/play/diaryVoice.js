@@ -436,6 +436,8 @@ function babyVoiceOf(t, age, kind) {
 export function diaryVoice(text, age, kind) {
   const t = (text || '').trim();
   if (!t || kind === 'death') return null; // 내가 세상을 떠난 줄엔 일기를 못 씀
+  // AI 서술이 중간에 끊겨 조사로 끝난 미완성 문장('모한 다스의 아버지가' 등)에는 엉뚱한 소감을 붙이지 않음
+  if (!/[.!?。…]$/.test(t) && /(?:이|가|은|는|을|를|의|와|과|에서|으로)$/.test(t)) return null;
   // 이미 두 문장 이상이거나 길게 적힌 기록은 그대로 (소수점 '1.5억' 등은 문장 구분으로 보지 않음)
   const sentences = t.split(/(?<!\d)[.!?。](?!\d)\s*/).filter(Boolean).length;
   if (sentences >= 2 || t.length > 34) return null;
