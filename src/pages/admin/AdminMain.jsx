@@ -435,8 +435,9 @@ function CauseList({ causes, hov }) {
   if (!causes?.length) return <p className={styles.empty}>아직 끝까지 산 인생이 없어요.</p>;
   const total = causes.reduce((s, c) => s + c.lives, 0);
   const max = Math.max(...causes.map((c) => c.lives));
-  const top = causes.slice(0, 8);
-  const rest = causes.slice(8).reduce((s, c) => s + c.lives, 0);
+  const sorted = [...causes].sort((x, y) => y.lives - x.lives); // 많은 순 (서버 순서와 상관없이 · 12/18)
+  const top = sorted.slice(0, 8);
+  const rest = sorted.slice(8).reduce((s, c) => s + c.lives, 0);
   return (
     <>
       <ul className={styles.cList}>
