@@ -906,6 +906,36 @@ function PlayPage() {
               </div>
             )}
           </section>
+
+          {life.quests?.length > 0 && (
+            <section className="dk-card pp-quests dk-p-goals">
+              <h3 className="dk-h"><span className="dk-hic"><DockIcon name="quests" /></span>나의 목표<small>{questDone} / {questTotal} 달성</small></h3>
+              <ul>
+                {life.quests.map((q) => (
+                  <li key={q.questId} className={q.achieved === 'Y' || q.live === 'Y' ? 'done' : q.live === 'NOW' ? 'now' : ''}>
+                    <b>{q.questName}{(q.achieved === 'Y' || q.live === 'Y') && <em className="pp-qdone"> 달성</em>}
+                      {q.achieved == null && q.live === 'NOW' && <em className="pp-qnow" title="끝날 때 상태로 판정해요. 지금은 조건을 채우고 있어요."> 지금 달성 중</em>}</b>
+                    {q.description && <small>{q.description}</small>}
+                    {q.questType === 'ASSETS' && q.achieved == null && !(life.income > 0 || life.jobStatus) && (
+                      <small className="pp-qgoal">일해서 돈을 벌어 본 뒤에 마쳐야 달성돼요</small>
+                    )}
+                    {q.questType === 'HAPPINESS' && q.achieved == null && Number.isFinite(Number(q.targetValue)) && (
+                      <small className="pp-qgoal">
+                        {life.currentAge < 65
+                          ? `65세까지 ${65 - life.currentAge}년 남았어요 · 지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)}`
+                          : `지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)} · 끝날 때 이 이상이면 성공`}
+                      </small>
+                    )}
+                    {q.questType === 'AGE_EXP' && (life.cohortLe ?? life.lifeExpectancy) != null && Number.isFinite(Number(q.targetValue)) && (
+                      <small className="pp-qgoal">
+                        목표 {Math.ceil((life.cohortLe ?? life.lifeExpectancy) + Number(q.targetValue))}세까지 ({life.cohortLe != null ? `${life.birthYear}년생 기대수명` : '태어난 해 기대수명'} {Number(life.cohortLe ?? life.lifeExpectancy).toFixed(1)}세 + {Number(q.targetValue)}년 넘기기)
+                      </small>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </aside>
 
         {/* ───── 가운데: 마을 · 올해 소식 · 컨디션 · 생활 리듬 ───── */}
@@ -1003,35 +1033,6 @@ function PlayPage() {
               </div>
             </section>
           )}
-          {life.quests?.length > 0 && (
-            <section className="dk-card pp-quests dk-p-goals">
-              <h3 className="dk-h"><span className="dk-hic"><DockIcon name="quests" /></span>나의 목표<small>{questDone} / {questTotal} 달성</small></h3>
-              <ul>
-                {life.quests.map((q) => (
-                  <li key={q.questId} className={q.achieved === 'Y' || q.live === 'Y' ? 'done' : q.live === 'NOW' ? 'now' : ''}>
-                    <b>{q.questName}{(q.achieved === 'Y' || q.live === 'Y') && <em className="pp-qdone"> 달성</em>}
-                      {q.achieved == null && q.live === 'NOW' && <em className="pp-qnow" title="끝날 때 상태로 판정해요. 지금은 조건을 채우고 있어요."> 지금 달성 중</em>}</b>
-                    {q.description && <small>{q.description}</small>}
-                    {q.questType === 'ASSETS' && q.achieved == null && !(life.income > 0 || life.jobStatus) && (
-                      <small className="pp-qgoal">일해서 돈을 벌어 본 뒤에 마쳐야 달성돼요</small>
-                    )}
-                    {q.questType === 'HAPPINESS' && q.achieved == null && Number.isFinite(Number(q.targetValue)) && (
-                      <small className="pp-qgoal">
-                        {life.currentAge < 65
-                          ? `65세까지 ${65 - life.currentAge}년 남았어요 · 지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)}`
-                          : `지금 기분 ${Math.round(life.happiness)} / ${Number(q.targetValue)} · 끝날 때 이 이상이면 성공`}
-                      </small>
-                    )}
-                    {q.questType === 'AGE_EXP' && (life.cohortLe ?? life.lifeExpectancy) != null && Number.isFinite(Number(q.targetValue)) && (
-                      <small className="pp-qgoal">
-                        목표 {Math.ceil((life.cohortLe ?? life.lifeExpectancy) + Number(q.targetValue))}세까지 ({life.cohortLe != null ? `${life.birthYear}년생 기대수명` : '태어난 해 기대수명'} {Number(life.cohortLe ?? life.lifeExpectancy).toFixed(1)}세 + {Number(q.targetValue)}년 넘기기)
-                      </small>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
           <section className="dk-card dk-p-fam">
             <h3 className="dk-h"><span className="dk-hic"><DockIcon name="family" /></span>내 곁의 가족<small>{aliveFamCount > 0 ? `함께하는 가족 ${aliveFamCount}명` : '가족'}</small></h3>
             <FamilyTree life={life} look={lookOf({ gender: life.gender, age: life.currentAge, costume: faceWear })} wear={faceWear} />
@@ -1080,10 +1081,10 @@ function PlayPage() {
         </aside>
       </div>
 
-      {/* ═════════ 아래 '삶의 기록': 메뉴에 숨기지 않고 전부 펼쳐 둠 (줄마다 높이를 맞춤) ═════════
-          한 줄에 같은 시대를 사는 사람들 | 나라·시대 | 연대별 발자취(일기장, 누르면 같은 칸에서 한 쪽씩 펼침) (가족·목표는 가운데, 타고난 특성은 신원 기록 아랫단) */}
-      <section className="pp-wrap dk-info" aria-label="삶의 기록">
-        <h2 className="dk-info-h">삶의 기록<small>{life.name} · {life.birthYear}년생</small></h2>
+      {/* ═════════ 아래 '내가 사는 세상': 메뉴에 숨기지 않고 전부 펼쳐 둠 (줄마다 높이를 맞춤) ═════════
+          한 줄에 같은 시대를 사는 사람들 | 나라·시대 | 연대별 발자취(일기장, 누르면 같은 칸에서 한 쪽씩 펼침) (가족은 가운데, 목표는 왼쪽 통장 아래, 타고난 특성은 신원 기록 아랫단) */}
+      <section className="pp-wrap dk-info" aria-label="내가 사는 세상">
+        <h2 className="dk-info-h">내가 사는 세상<small>{life.name} · {life.birthYear}년생</small></h2>
 
         <div className="dk-row dk-row-3">
           {life.peers?.length > 0 && (
@@ -1882,9 +1883,14 @@ function HobbyStage({ code, name, cc, gender, age, wear }) {
     return () => { clearInterval(id); io?.disconnect(); };
   }, [code, cc, gender, age, wearKey]);
   return (
-    <div className="dk-hob" ref={ref} role="img" aria-label={`취미 ${name} 그림`}>
-      <canvas ref={cv} width={W} height={H} style={{ top: `${(-y0 / HOBBY_BAND) * 100}%` }} aria-hidden="true" />
-      <span className="dk-hob-cap"><small>요즘 취미</small><b>{name}</b></span>
+    <div className="dk-hob-sec" ref={ref}>
+      <div className="dk-hob-head">
+        <span className="dk-gen-l">요즘 취미</span>
+        <b className="dk-hob-nm">{name}</b>
+      </div>
+      <div className="dk-hob" role="img" aria-label={`취미 ${name} 그림`}>
+        <canvas ref={cv} width={W} height={H} style={{ top: `${(-y0 / HOBBY_BAND) * 100}%` }} aria-hidden="true" />
+      </div>
     </div>
   );
 }
